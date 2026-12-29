@@ -1,5 +1,18 @@
 // Each one-second cohort starts with empty queues. Times are in milliseconds.
-export const capacity = [Infinity, 9000, 1800, 6000, 1200, 4000];
+export const capacity = [
+  Infinity,
+  9000,
+  1800,
+  6000,
+  1200,
+  4000,
+  12000,
+  24000,
+  1200,
+  15000,
+  15000,
+  2400,
+];
 export function simulate(nodes, traffic, fault, level, t) {
   const live = reachable(nodes),
     groups = tiers(nodes);
@@ -13,7 +26,7 @@ export function simulate(nodes, traffic, fault, level, t) {
   );
   const counts = new Map(nodes.map((n) => [n, 0])),
     next = new Map(),
-    drops = Array(6).fill(0),
+    drops = Array(capacity.length).fill(0),
     hist = new Uint32Array(1500);
   const routes = new Map();
   groups.forEach((group, i) =>
@@ -24,13 +37,22 @@ export function simulate(nodes, traffic, fault, level, t) {
       routes.set(n, {
         targets,
         cache: targets.filter((b) => b.k === 3),
-        db: targets.filter((b) => b.k === 4),
+        db: targets.filter((b) => b.k === 4 || b.k === 8),
         cursor: 0,
         hits: 0,
         miss: 0,
       });
     }),
   );
+  const online = (k) => nodes.some((n) => n.k === k && live.has(n));
+  const workers = nodes.filter((n) => n.k === 2 && live.has(n)).length;
+  const multiplier = online(10)
+    ? Math.min(3, Math.max(1, Math.ceil(load / (1800 * (workers || 1)))))
+    : 1;
+  const rate = (n) => capacity[n.k] * (n.k === 2 ? multiplier : 1);
+  const onlineQueue = online(6);
+  let shed = 0,
+    edgeHits = 0;
   const missing = [1, 2, 4].some((k) => !nodes.some((n) => n.k === k));
   let ok = 0,
     queued = 0;
@@ -46,7 +68,7 @@ export function simulate(nodes, traffic, fault, level, t) {
     for (let i = 1; i < groups.length; i++) {
       const r = routes.get(n);
       let dest;
-      if (n.k === 2) {
+      if (n.k === 2 || n.k === 11) {
         const hit = r.cursor++ % (1 + 2 * r.cache.length) !== 0;
         dest =
           r.db.length &&
@@ -59,16 +81,29 @@ export function simulate(nodes, traffic, fault, level, t) {
         break;
       }
       n = dest;
-      const start = Math.max(time, next.get(n) || 0);
-      if (start - time > 12 || counts.get(n) >= capacity[n.k]) {
+      if (
+        n.k === 9 &&
+        ((!online(4) && !online(8)) || drops[2] + drops[4] >= 50)
+      ) {
+        drops[9]++;
+        shed++;
+        break;
+      }
+      const start = Math.max(time, next.get(n) || (n.k === 11 ? 8 : 0));
+      if (
+        start - time > (onlineQueue && (n.k === 2 || n.k === 11) ? 65 : 12) ||
+        counts.get(n) >= rate(n)
+      ) {
         drops[n.k]++;
         break;
       }
       if (start - time > 0.01) queued++;
-      time = start + 1000 / capacity[n.k];
+      time = start + 1000 / rate(n);
       next.set(n, time);
       counts.set(n, counts.get(n) + 1);
-      if (i === groups.length - 1) {
+      const edge = n.k === 7 && j % 2 === 0;
+      if (edge) edgeHits++;
+      if (edge || i === groups.length - 1) {
         ok++;
         hist[
           Math.min(
@@ -83,6 +118,7 @@ export function simulate(nodes, traffic, fault, level, t) {
             ),
           )
         ]++;
+        break;
       }
     }
   }
@@ -99,6 +135,9 @@ export function simulate(nodes, traffic, fault, level, t) {
     counts,
     drops,
     queued,
+    multiplier,
+    edgeHits,
+    shed,
     limit: drops.indexOf(Math.max(...drops)),
   };
 }
@@ -145,12 +184,22 @@ export function plan(nodes, rate, fault, level, t) {
   return best;
 }
 export const tiers = (nodes) =>
-  [0, 5, 1, 2, 3]
-    .map((k) => nodes.filter((n) => n.k === k || (k === 3 && n.k === 4)))
+  [0, 7, 5, 9, 1, 6, 10, 2, 3]
+    .map((k) =>
+      nodes.filter(
+        (n) =>
+          n.k === k ||
+          (k === 3 && [4, 8].includes(n.k)) ||
+          (k === 2 && n.k === 11),
+      ),
+    )
     .filter((g) => g.length);
 export const linked = (a, b) => !b.block?.includes(a.id);
 export const hourly = (nodes) =>
-  nodes.reduce((sum, n) => sum + [0, 3, 6, 4, 15, 5][n.k], 0) / 100;
+  nodes.reduce(
+    (sum, n) => sum + [0, 3, 6, 4, 15, 5, 4, 7, 10, 2, 14, 9][n.k],
+    0,
+  ) / 100;
 export function reachable(nodes) {
   const live = new Set();
   let previous = [];
@@ -184,7 +233,7 @@ export function decode(code) {
       id > 1e6 ||
       !Number.isInteger(k) ||
       k < 0 ||
-      k > 5 ||
+      k >= capacity.length ||
       ![x, y].every(
         (v) => v === null || (Number.isFinite(v) && v >= 0 && v <= 1),
       ) ||

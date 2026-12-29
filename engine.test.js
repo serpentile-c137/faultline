@@ -61,3 +61,50 @@ test("planner recovers a spike without mutating the input", () => {
   assert.equal(fleet.length, 6);
   assert.ok(p.actions.some((a) => a.k === 3));
 });
+import { encode, contest, sample, summarize, winner } from "./battle.js";
+const extended = (...ks) =>
+  [...normal, ...ks].map((k, id) => ({ k, id: id + 1 }));
+const stress = (...ks) => simulate(extended(...ks), 5200, -1, 3, 0);
+test("queue allows more waiting and breaker sheds after 50 drops", () => {
+  assert.ok(stress(6).latency > stress().latency);
+  assert.equal(stress(9).drops[2], 50);
+  assert.ok(stress(9).shed > 0);
+});
+test("edge responses bypass workers and replicas survive primary loss", () => {
+  const s = stress(7);
+  assert.equal(s.edgeHits, Math.ceil(s.load / 2));
+  assert.equal(s.error, 0);
+  const data = extended(8);
+  data[5].down = true;
+  assert.equal(simulate(data, 2400, -1, 3, 0).error, 0);
+});
+test("functions and autoscaling each expand compute capacity", () => {
+  assert.equal(stress(10).multiplier, 2);
+  assert.ok(stress(10).ok > stress().ok);
+  assert.ok(stress(11).ok > stress().ok);
+});
+test("report preserves designs, fault and synchronized traffic", () => {
+  const a = extended(),
+    b = extended(7);
+  const [x, y, f, rate] = contest(
+    btoa(JSON.stringify([encode(a, 2400), encode(b, 2400), 0])),
+  );
+  const results = [x, y].map((side) =>
+    Array.from({ length: 12 }, (_, t) => sample(side, rate, f, t)),
+  );
+  assert.deepEqual(
+    results[0].map((r) => r.load),
+    results[1].map((r) => r.load),
+  );
+  assert.equal(
+    winner(summarize(x, results[0]), summarize(y, results[1])),
+    "B wins",
+  );
+  assert.equal(
+    winner(summarize(x, results[0]), summarize(x, results[0])),
+    "Draw",
+  );
+  assert.throws(() =>
+    contest(btoa(JSON.stringify([encode(a, 2400), encode(b, 100), 0]))),
+  );
+});
