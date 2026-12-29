@@ -1,0 +1,26 @@
+name: Drill feedback
+description: Tell us where an incident exercise helped or confused you.
+title: "[Playtest] "
+body:
+  - type: input
+    id: drill
+    attributes:
+      label: Which drill did you try?
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: How did the drill end?
+      options:
+        - Recovered without hints
+        - Recovered with hints
+        - Timed out
+        - Left before the end
+  - type: textarea
+    id: observation
+    attributes:
+      label: What did you try and what happened?
+      description: Include a confusing moment or something you learned. This issue is public. Leave out personal information.
+    validations:
+      required: true

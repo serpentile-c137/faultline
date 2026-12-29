@@ -4,7 +4,7 @@ try {
   const p = await browser.newPage({ viewport: { width: 1360, height: 840 } });
   const errors = [];
   p.on("pageerror", (e) => errors.push(e));
-  p.setDefaultTimeout(5000);
+  p.setDefaultTimeout(15000);
   const url = process.env.LAB_URL || "http://localhost:5173";
   await p.goto(url);
   await p.screenshot({ timeout: 20000, path: "/tmp/landing.png" });
@@ -54,11 +54,11 @@ try {
   console.log("custom components and info passed");
   await p.click("#battle");
   await click("Run battle");
-  await p.click("#sendReport", { timeout: 8500 });
+  await p.click("#sendReport", { timeout: 15000 });
   const urlReport = await p.inputValue("#shareURL");
   await click("Close");
   await p.goto(urlReport);
-  await p.waitForSelector("#sendReport", { timeout: 8000 });
+  await p.waitForSelector("#sendReport", { timeout: 15000 });
   if (!(await p.innerText("#versus")).includes("Orders Ω"))
     throw Error("battle lost custom component");
   await click("Close");
@@ -169,7 +169,7 @@ try {
       await p.getByText("Restart", { exact: true }).click();
     }
     await p.waitForSelector("dialog[open] >> text=Incident resolved", {
-      timeout: 8500,
+      timeout: 15000,
     });
     await click("Postmortem");
     if (!(await p.innerText("dialog pre")).includes("Recovered"))

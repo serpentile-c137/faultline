@@ -1,0 +1,24 @@
+0s  How do you practice a production outage without putting real users at risk?
+5s  Faultline simulates each request locally. Scale the demo and watch errors fall.
+10s  Start with two API servers, a cache and a database. Watch the traffic split.
+15s  Open the info button to learn what the cache does and how much it costs.
+20s  Choose one of six drills. Each gives you 90 simulated seconds to recover.
+25s  Traffic triples. The gap between incoming requests and throughput shows the damage.
+30s  A hint points you toward the problem. Reading it pauses the clock.
+35s  The API tier is dropping requests. How much compute should we add?
+40s  Commander tests candidate repairs against this traffic sample before you act.
+45s  Open the simulated terminal to inspect the running services.
+50s  Run scale api 5. Extra workers reduce errors, but requests still fail.
+55s  Now the database is saturated. More API servers alone cannot fix it.
+60s  Run scale cache 3 to serve more reads without reaching the database.
+65s  Keep errors below 1% and p95 under 100 ms for five consecutive seconds.
+70s  The score reflects time, failed requests and the number of nodes used.
+75s  The postmortem records the impact, cost and sequence of repairs.
+80s  Scrub back to the first second to inspect the original failure.
+85s  Branch from this moment. The original recording stays intact.
+90s  What if we had added a CDN to serve half the requests at the edge?
+95s  Compare the alternative with the recorded recovery under the same demand.
+100s  Now test two designs against the same fault and traffic schedule.
+105s  Both designs see a warm-up, a spike and a recovery period.
+110s  Compare served requests, latency and hourly cost. Share the run to reproduce it.
+115s  Try a drill at serpentile-c137.github.io/faultline/ and see if you can beat your time.

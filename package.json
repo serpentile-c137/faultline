@@ -6,7 +6,10 @@
   "scripts": {
     "test": "node --test",
     "dev": "vite",
-    "build": "vite build --base=./"
+    "build": "vite build --base=./",
+    "benchmark": "node scripts/benchmark.mjs",
+    "smoke": "node smoke.mjs",
+    "demo": "node scripts/demo.mjs"
   },
   "keywords": [],
   "author": "",
