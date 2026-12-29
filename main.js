@@ -55,7 +55,14 @@ const icons = {
   Pause,
   GripVertical,
 };
-import { simulate } from "./engine.js";
+import {
+  simulate,
+  tiers,
+  linked,
+  hourly,
+  decode,
+  reachable,
+} from "./engine.js";
 const $ = (id) => document.getElementById(id),
   dialog = document.querySelector("dialog");
 const names = [
@@ -220,9 +227,8 @@ function panel() {
   paint();
 }
 function render() {
-  const groups = [0, 5, 1, 2, 3]
-    .map((k) => nodes.filter((n) => n.k === k || (k === 3 && n.k === 4)))
-    .filter((g) => g.length);
+  const groups = tiers(nodes),
+    live = reachable(nodes);
   const w = $("canvas").clientWidth,
     h = $("canvas").clientHeight;
   const width = Math.max(w, groups.length * 150),
@@ -242,9 +248,10 @@ function render() {
       html += `<button class="node ${n.down ? "down" : ""}" id="n${n.id}" style="left:${n.left}px;top:${n.top}px"><span class="dot"></span>${badge(n.k)}${names[n.k]}${same.length > 1 ? " " + (same.indexOf(n) + 1) : ""}<small></small></button>`;
       if (i)
         for (const a of groups[i - 1]) {
+          if (!linked(a, n)) continue;
           const mid = (a.left + n.left) / 2,
             d = `M${a.left} ${a.top} C${mid} ${a.top} ${mid} ${n.top} ${n.left} ${n.top}`,
-            off = n.down || a.down;
+            off = !live.has(n) || !live.has(a);
           paths += `<path d="${d}" stroke="${off ? "#854040" : "#407e72"}" fill="none" stroke-width="1.6" stroke-dasharray="5 4"/>${off ? "" : `<circle r="3" fill="#62faca"><animateMotion dur="1.7s" repeatCount="indefinite" path="${d}"/></circle>`}`;
         }
     }),
@@ -300,6 +307,9 @@ function show(title, body, actions = {}) {
 }
 function inspect(n) {
   const actions = {};
+  const groups = tiers(nodes),
+    i = groups.findIndex((g) => g.includes(n));
+  if (i > 0) actions["Edit incoming routes"] = () => routes(n, groups[i - 1]);
   if (n.k)
     actions[n.down ? "Restart" : "Take offline"] = () => {
       n.down = !n.down;
@@ -352,6 +362,7 @@ function update(tick) {
     icon(paused ? "play" : "pause") + (paused ? "Resume" : "Pause");
   if (paused) $("edges").pauseAnimations();
   else $("edges").unpauseAnimations();
+  $("budget").textContent = "$" + hourly(nodes).toFixed(2) + "/h";
   const good = stats.error < 1 && stats.latency < 100;
   $("health").textContent = good
     ? "System healthy"
@@ -360,11 +371,13 @@ function update(tick) {
       : "High latency";
   $("health").style.color = good ? "var(--green)" : "#ff806c";
   nodes.forEach((n) => {
-    const count = nodes.filter((a) => a.k === n.k && !a.down).length;
+    const count = nodes.filter((a) => a.k === n.k && stats.live.has(a)).length;
     $("n" + n.id).querySelector("small").textContent = n.down
       ? "Offline"
-      : Math.round((n.k ? stats.ok : stats.load) / count).toLocaleString() +
-        " rps";
+      : !stats.live.has(n)
+        ? "Unrouted"
+        : Math.round((n.k ? stats.ok : stats.load) / count).toLocaleString() +
+          " rps";
   });
   for (const [, key, , c] of metrics) {
     $(key).textContent =
@@ -396,10 +409,27 @@ function update(tick) {
       $("lab").classList.add("selected");
       $("title").textContent = "System topology";
       dialog.close();
+      const report = [
+        scenarios[m][0],
+        stable >= 5 ? "Recovered" : "Timeout",
+        elapsed + "s elapsed",
+        lost + " failed requests",
+        "End cost $" + hourly(nodes).toFixed(2) + "/h",
+        [
+          "Demand tripled. Scale both compute and storage before a surge.",
+          "An API instance failed. Keep spare compute capacity.",
+          "Cache loss overwhelmed storage. Add cache redundancy.",
+        ][m],
+        ...events.slice().reverse(),
+      ].join("\n");
       show(
         stable >= 5 ? "Incident resolved" : "Time expired",
         `Score ${stable >= 5 ? Math.max(0, 1000 - elapsed * 5 - Math.floor(lost / 500) - nodes.length * 10) : 0} / 1000<br>${elapsed}s elapsed · ${lost.toLocaleString()} failed requests<br>${events.join("<br>")}`,
-        { Retry: () => reset(m), "Next incident": () => reset((m + 1) % 3) },
+        {
+          Postmortem: () => review(report),
+          Retry: () => reset(m),
+          "Next incident": () => reset((m + 1) % 3),
+        },
       );
       $("traffic").disabled = false;
       panel();
@@ -474,9 +504,208 @@ $("missions").onclick = () =>
   );
 window.onresize = render;
 reset();
+if (location.hash.startsWith("#lab=")) restore(location.hash.slice(5));
 setInterval(() => {
   if (!paused) {
     t++;
     update(true);
   }
 }, 1000);
+function routes(n, parents) {
+  const buttons = {};
+  for (const a of parents) {
+    const on = linked(a, n);
+    buttons[(on ? "Disconnect " : "Connect ") + names[a.k] + " #" + a.id] =
+      () => {
+        n.block = on
+          ? [...(n.block || []), a.id]
+          : n.block.filter((id) => id !== a.id);
+        log((on ? "Disconnected " : "Connected ") + a.id + " → " + n.id);
+        render();
+        routes(n, parents);
+      };
+  }
+  show(
+    names[n.k] + " #" + n.id,
+    "Toggle upstream connections. Unreachable instances contribute no capacity.",
+    buttons,
+  );
+}
+$("budget").onclick = () =>
+  show(
+    "Illustrative cost",
+    "$" +
+      (730 * hourly(nodes)).toFixed(2) +
+      " per 730 hours, including offline nodes.<br>" +
+      names
+        .slice(1)
+        .map(
+          (name, i) =>
+            name +
+            " · " +
+            nodes.filter((n) => n.k === i + 1).length +
+            " × $" +
+            hourly([{ k: i + 1 }]).toFixed(2) +
+            "/h",
+        )
+        .join("<br>"),
+  );
+function restore(code) {
+  try {
+    const data = decode(code);
+    reset();
+    nodes = data.nodes;
+    seq = Math.max(...nodes.map((n) => n.id));
+    $("traffic").value = data.rate;
+    history = Array.from({ length: 59 }, (_, i) =>
+      simulate(nodes, data.rate, -1, 3, i - 59),
+    );
+    log("Loaded design");
+    render();
+  } catch {
+    show("Invalid design", "Check your share link.");
+  }
+}
+$("projects").onclick = () => {
+  const code = btoa(
+    JSON.stringify([
+      +$("traffic").value,
+      nodes.map((n) => [
+        n.id,
+        n.k,
+        n.x,
+        n.y,
+        (n.block || []).filter((id) => nodes.some((a) => a.id === id)),
+        n.down && !n.fault,
+      ]),
+    ]),
+  );
+  const url = location.href.split("#")[0] + "#lab=" + code;
+  const actions = {
+    "Copy link": async () => {
+      try {
+        await navigator.clipboard.writeText(url);
+        log("Link copied");
+        show("Link copied", "Open it in a new tab to replay the design.");
+      } catch {
+        show("Copy link", "<textarea readonly></textarea>");
+        dialog.querySelector("textarea").value = url;
+      }
+    },
+  };
+  for (let i = 1; i <= 3; i++) {
+    const key = "faultline." + i;
+    actions["Save to slot " + i] = () => {
+      try {
+        localStorage.setItem(key, code);
+        show("Saved", "Stored in slot " + i + " on this browser.");
+      } catch {
+        show("Storage unavailable", "Use Copy link instead.");
+      }
+    };
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved) actions["Load slot " + i] = () => restore(saved);
+    } catch {}
+  }
+  show(
+    "Save & share",
+    "Designs include routes, positions and base traffic. Active faults and timers are excluded. Loading replaces the current lab.",
+    actions,
+  );
+};
+$("terminal").onclick = () => {
+  show(
+    "Operations terminal",
+    "Simulated commands only. Try status, logs, restart 3 or scale api 4.",
+  );
+  const out = document.createElement("pre"),
+    input = document.createElement("input");
+  input.placeholder = "› status";
+  input.autocomplete = "off";
+  dialog.querySelector("button").before(out, input);
+  function command(value) {
+    const [op, arg, num] = value.trim().toLowerCase().split(/\s+/);
+    const n = nodes.find((a) => a.id === +arg);
+    const k = ["", "lb", "api", "cache", "db", "gateway"].indexOf(arg);
+    if (op === "logs") return events.join("\n");
+    if (op === "restart" && n?.k) {
+      n.down = n.fault = false;
+      log("Restarted #" + n.id);
+      render();
+    } else if (op === "scale" && k > 0 && /^[1-9]$/.test(num)) {
+      const diff = +num - nodes.filter((a) => a.k === k).length;
+      if (diff <= 0 || nodes.length + diff > 16)
+        return "Increase replica count within the 16-node limit.";
+      for (let i = 0; i < diff; i++) insert(k);
+    } else if (op !== "status")
+      return "status | logs | restart ID | scale lb/api/cache/db/gateway TOTAL";
+    return (
+      stats.ok +
+      "/" +
+      stats.load +
+      " rps · " +
+      stats.error.toFixed(1) +
+      "% errors\n" +
+      nodes
+        .map(
+          (a) =>
+            "#" +
+            a.id +
+            " " +
+            names[a.k] +
+            " · " +
+            (a.down ? "offline" : stats.live.has(a) ? "ready" : "unrouted"),
+        )
+        .join("\n")
+    );
+  }
+  out.textContent = command("status");
+  input.onkeydown = (e) => {
+    if (e.key === "Enter") {
+      out.textContent = command(input.value);
+      input.value = "";
+    }
+  };
+  input.focus();
+};
+function review(report) {
+  show("Incident postmortem", "<pre></pre><div id='analysis'></div>");
+  dialog.querySelector("pre").textContent = report;
+  const ai = document.createElement("button");
+  ai.className = "tile";
+  ai.textContent = "Analyze with on-device AI";
+  dialog.querySelector("button").before(ai);
+  ai.onclick = async () => {
+    const result = $("analysis");
+    ai.disabled = true;
+    result.textContent = "Checking local model…";
+    let model;
+    try {
+      if (
+        !window.LanguageModel ||
+        (await LanguageModel.availability()) !== "available"
+      )
+        throw Error();
+      model = await LanguageModel.create();
+      result.textContent = await model.prompt(
+        "As an SRE, use only this simulated incident record. Explain impact, actions and one prevention step in under 90 words. " +
+          report,
+      );
+    } catch {
+      result.textContent =
+        "Local AI unavailable. The simulation report above is complete.";
+    } finally {
+      model?.destroy();
+    }
+  };
+  const download = document.createElement("a");
+  download.textContent = "Download report";
+  download.download = "incident.txt";
+  download.className = "tile";
+  download.onclick = () =>
+    (download.href =
+      "data:text/plain;charset=utf-8," +
+      encodeURIComponent(report + "\n" + $("analysis").textContent));
+  ai.after(download);
+}

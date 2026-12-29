@@ -428,3 +428,49 @@ p {
     font-size: 10px;
   }
 }
+#budget {
+  color: var(--green);
+  font: 12px monospace;
+  padding: 6px;
+}
+dialog pre {
+  background: #101216;
+  color: #7fdfbc;
+  white-space: pre-wrap;
+  max-height: 34vh;
+  overflow: auto;
+  padding: 14px;
+  line-height: 1.6;
+}
+dialog input,
+textarea {
+  height: auto;
+  background: #11141a;
+  border: 1px solid #52616a;
+  padding: 12px;
+  width: 100%;
+  cursor: text;
+}
+dialog a {
+  display: block;
+  color: #7fdfbc;
+}
+dialog {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  article .row,
+  footer .row {
+    flex-wrap: wrap;
+  }
+  #layout {
+    font-size: 0;
+    gap: 0;
+  }
+  #total {
+    display: none;
+  }
+  nav button {
+    padding: 8px;
+  }
+}
