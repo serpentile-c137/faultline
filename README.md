@@ -57,3 +57,7 @@ Use Node 22.12+ and npm. Run `npm ci`, then `npm run dev`. In another terminal r
 Each simulated second starts a deterministic cohort with empty queues. Requests arrive with jitter and follow connected round-robin routes. A balancer serves up to 9,000 requests/s, gateway 4,000, API server 1,800, cache 6,000 and database 1,200. Each node processes work serially. A wait over 12 ms at any hop or exhaustion of the one-second service budget drops the request. For C reachable caches an API sends 2C out of each 1+2C reads to cache. A live database route is required. P95 covers completed requests including synthetic network delay. A total outage displays a 1,000 ms timeout. There is no cross-second backlog, replication, or real infrastructure. Costs include offline nodes. Use the model for learning and comparisons.
 
 The score starts at 1,000 and deducts five points per second, one per 500 failed requests and ten per node. Timeout scores zero. Pausing freezes simulated time. Scores are for self-practice.
+
+## Optional hints
+
+Select **Get a hint** above the canvas in the sandbox or during a drill. The first clue points to a symptom. Next hint reveals a diagnosis and then a suggested action. The clock pauses while reading, with no scoring penalty. Ask again after a repair for guidance based on the new state.

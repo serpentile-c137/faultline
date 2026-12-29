@@ -7,13 +7,13 @@ try {
   p.setDefaultTimeout(5000);
   const url = process.env.LAB_URL || "http://localhost:5173";
   await p.goto(url);
-  await p.screenshot({ path: "/tmp/landing.png" });
+  await p.screenshot({ timeout: 20000, path: "/tmp/landing.png" });
   await p.click("#upgrade");
   if (!(await p.innerText("#previewStats")).includes("0.0%"))
     throw Error("landing");
   await p.click("#enter");
   await p.waitForSelector(".node");
-  await p.screenshot({ path: "/tmp/fault.png" });
+  await p.screenshot({ timeout: 20000, path: "/tmp/fault.png" });
   const click = (text) => p.getByText(text, { exact: true }).last().click();
   await p.click("summary");
   for (const btn of await p.locator(".libraryRow .info").all()) {
@@ -124,6 +124,30 @@ try {
   ].entries()) {
     await p.click("#missions");
     await p.getByText(title, { exact: true }).last().click();
+    await p.click("#hint");
+    if ((await p.innerText("#hintStep")) !== "HINT 1 / 3")
+      throw Error("first clue");
+    const progress = await p.innerText("#progress");
+    if (!i) await p.waitForTimeout(1100);
+    await p.click("#nextHint");
+    await p.click("#nextHint");
+    const answer = await p.innerText("#hintText");
+    if (
+      !answer.includes(
+        [
+          "five servers",
+          "Restart",
+          "Restart",
+          "Restart",
+          "incoming routes",
+          "second gateway",
+        ][i],
+      )
+    )
+      throw Error(answer);
+    if (progress !== (await p.innerText("#progress")))
+      throw Error("hint timer");
+    await p.click("#dismissHint");
     if (i === 1) {
       await p.click("#terminal");
       await p.fill("dialog input", "restart 3");

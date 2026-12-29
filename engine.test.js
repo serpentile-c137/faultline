@@ -129,3 +129,22 @@ test("custom gateway capacity, cost and delay survive share links", () => {
   gateway.custom.rps = -1;
   assert.throws(() => decode(encode(nodes, 2400)));
 });
+import { hints } from "./hints.js";
+test("hints adapt after fixing the API bottleneck", () => {
+  const nodes = extended();
+  const clues = () => hints(nodes, simulate(nodes, 2400, 0, 3, 0), 0, 0, []);
+  assert.match(clues()[2], /five servers/);
+  nodes.push(...[7, 8, 9].map((id) => ({ id, k: 2 })));
+  assert.match(clues()[2], /cache/);
+});
+test("healthy sandbox and network delay offer distinct hints", () => {
+  const nodes = extended();
+  assert.match(
+    hints(nodes, simulate(nodes, 2400, -1, 3, 0), -1, -1, [])[0],
+    /healthy/,
+  );
+  assert.match(
+    hints(nodes, simulate(nodes, 2400, 3, 250, 0), 3, -1, [])[2],
+    /Stop fault/,
+  );
+});

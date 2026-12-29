@@ -87,6 +87,7 @@
         ><button id="budget" title="Estimated cost"></button>
         <div class="grow"></div>
         <button id="compare" hidden>Compare</button
+        ><button id="hint">Get a hint</button
         ><button id="layout" title="Auto layout">
           <i data-lucide="network"></i>Auto layout
         </button>
@@ -119,5 +120,15 @@
     <div id="charts"></div>
   </footer>
   <dialog></dialog>
+  <dialog id="hintBox" aria-labelledby="hintHeading">
+    <small id="hintStep"></small>
+    <h2 id="hintHeading">What to check</h2>
+    <p id="hintText" aria-live="polite"></p>
+    <small>Simulation paused while you read. No score penalty.</small>
+    <div class="row">
+      <button id="dismissHint">Back to lab</button
+      ><button id="nextHint">Next hint →</button>
+    </div>
+  </dialog>
   <script type="module" src="/main.js"></script>
 </html>

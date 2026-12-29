@@ -954,3 +954,34 @@ dialog select {
     padding-right: 38px;
   }
 }
+#hint,
+#nextHint {
+  color: #ffd596;
+  background: #33291f;
+  border-color: #635039;
+}
+#hint:hover,
+#nextHint:hover {
+  background: #50402b;
+}
+#hintStep {
+  color: #ffd596;
+  letter-spacing: 2px;
+}
+#hintHeading {
+  font-size: 20px;
+  margin-top: 12px;
+}
+#hintBox .row {
+  margin-top: 20px;
+  justify-content: space-between;
+}
+@media (max-width: 1100px) {
+  #total {
+    display: none;
+  }
+  #hint {
+    padding: 7px;
+    font-size: 12px;
+  }
+}

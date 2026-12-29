@@ -637,7 +637,7 @@ window.onresize = render;
 reset();
 if (location.hash.startsWith("#lab=")) restore(location.hash.slice(5));
 setInterval(() => {
-  if (!paused && $("welcome").hidden) {
+  if (!paused && $("welcome").hidden && !$("hintBox").open) {
     t++;
     update(true);
   }
@@ -1522,3 +1522,27 @@ function builder(existing) {
   };
   title.focus();
 }
+
+import { hints } from "./hints.js";
+$("hint").onclick = () => {
+  const clues = hints(nodes, stats, active, mission, names);
+  let i = 0;
+  function draw() {
+    $("hintStep").textContent = "HINT " + (i + 1) + " / " + clues.length;
+    $("hintHeading").textContent = [
+      "What to check",
+      "What’s happening",
+      "What to try",
+    ][i];
+    $("hintText").textContent = clues[i];
+    $("nextHint").hidden = i === clues.length - 1;
+    if ($("nextHint").hidden) $("dismissHint").focus();
+  }
+  $("nextHint").onclick = () => {
+    i++;
+    draw();
+  };
+  $("dismissHint").onclick = () => $("hintBox").close();
+  draw();
+  $("hintBox").showModal();
+};
