@@ -6,13 +6,27 @@ Practice responding to an outage without touching real infrastructure. Test an a
 
 ![Faultline sandbox](preview.png)
 
+## Reviewer guide
+
+[Two-minute captioned demo](https://github.com/serpentile-c137/faultline/releases/download/v1.0.0/Faultline-demo.mp4) · [Transcript](docs/TRANSCRIPT.txt) · [Release](https://github.com/serpentile-c137/faultline/releases/tag/v1.0.0) · [Architecture decisions](docs/ARCHITECTURE.md) · [Playtest](docs/FEEDBACK.md)
+
+**Why did adding servers leave 72,284 requests unserved?** In a repeatable 60-second flash sale, compute recovered before storage did. Try [the timed drill](https://serpentile-c137.github.io/faultline/#drill=0) to see the bottleneck move.
+
+| Design | Completed out of 432,551 | Failed | Simulated cost/h |
+|---|---:|---:|---:|
+| Two APIs and one cache | 216,000 | 216,551 | $0.34 |
+| Five APIs and one cache | 360,267 | 72,284 | $0.52 |
+| Five APIs and three caches | 432,551 | 0 | $0.60 |
+
+[See the measurement method](docs/BENCHMARKS.md). Run `npm run benchmark` to repeat it. The numbers describe this simulation only.
+
 ## Custom components
 
 Choose **＋ Custom component** and select a built-in role. Give it a name and description. Set its service capacity, extra delay per request and hourly cost. For example, a gateway with 500 req/s capacity and 120 ms delay limits the default store to 500 completed requests per second. The delay is applied after service and does not occupy the worker.
 
 Click **ⓘ** in the library or on the canvas to learn how a component routes requests and what it costs. Editing a library preset affects future additions. Editing a canvas instance affects only that node. Presets live in browser storage. Designs and battle links include the settings and descriptions of placed components, so keep sensitive details out of them.
 
-## Phase 2 demo
+## Explore the lab
 
 1. On the start screen, drag the traffic slider and scale the system. Click the Faultline logo to revisit this demo.
 2. Open **Battle**. Pick the current topology, templates or saved slots. Each side gets identical demand for 12 simulated seconds. The fault runs during seconds 3–9 inclusive. Completed requests determine the winner, with mean p95 and hourly cost as tie breakers. Share the report URL to reproduce it. Both architectures are readable in the link.
@@ -31,11 +45,11 @@ Click **ⓘ** in the library or on the canvas to learn how a component routes re
 | Autoscaler | 15,000/s control tier, applies up to 3× API service capacity at a flat fee |
 | Function | 2,400/s alongside API workers with an 8 ms startup per cohort |
 
-## Phase 1
+## Guided practice
 
 Start **Quick tour** for a three-step exercise. Templates include a web store, lean API, read cluster and edge gateway. The six drills cover a flash sale, failed deployment, cold cache, database outage, lost route and overloaded gateway.
 
-**Commander** uses a local beam search over repairs and replica additions. It retains two candidates per round for up to seven rounds, prioritizing error reduction and then operating cost. It estimates the effect on the same request sample. It cannot guarantee the cheapest solution or future stability. Optional language-model explanations require an already installed browser model.
+**Commander** uses a local beam search over repairs and replica additions. It retains two candidates per round for up to seven rounds, prioritizing error reduction and then operating cost. It estimates the effect on the same request sample. It cannot guarantee the cheapest solution or future stability. The optional chat can use an installed browser model or an on-demand WebGPU download.
 
 **Replay** shows recorded topology, errors, throughput, p95, cost and events. Drag the scrubber, click an error bar or play the timeline. Snapshots show the start of each second, with actions during that second listed below. Replay preserves the original when branching and keeps the current or last incident in memory. Records store personal best scores, quickest recoveries and four achievements in browser storage.
 
@@ -61,3 +75,8 @@ The score starts at 1,000 and deducts five points per second, one per 500 failed
 ## Optional hints
 
 Select **Get a hint** above the canvas in the sandbox or during a drill. The first clue points to a symptom. Next hint reveals a diagnosis and then a suggested action. The clock pauses while reading, with no scoring penalty. Ask again after a repair for guidance based on the new state.
+
+
+## Rebuild the demo
+
+With the dev server running, Chrome and FFmpeg installed, run `npm run demo`. The script captures the actual interface in 24 five-second scenes and writes a silent, captioned MP4 and transcript under release/. Playback timing is edited for readability.
