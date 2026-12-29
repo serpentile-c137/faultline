@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Faultline — Systems Lab</title
+  ><link rel="stylesheet" href="/style.css" />
+  <header>
+    <strong><i data-lucide="activity"></i>Faultline</strong>
+    <nav>
+      <button id="lab" class="selected">
+        <i data-lucide="workflow"></i>Sandbox</button
+      ><button id="missions"><i data-lucide="siren"></i>Incidents</button>
+    </nav>
+    <div class="grow"></div>
+    <span id="live"></span
+    ><button id="reset" title="Reset simulation">
+      <i data-lucide="rotate-ccw"></i></button
+    ><button id="pause"></button>
+  </header>
+  <main>
+    <aside>
+      <h3>Components</h3>
+      <small>Drag onto canvas or click to add</small>
+      <div id="library"></div>
+      <section>
+        <h3>Traffic</h3>
+        <label>Request rate <b id="rate"></b></label
+        ><input
+          type="range"
+          id="traffic"
+          min="100"
+          max="8000"
+          step="100"
+          value="2400"
+        /><label><small>100</small><small>8k req/s</small></label>
+      </section>
+    </aside>
+    <article>
+      <div class="row">
+        <h2 id="title">System topology</h2>
+        <span id="total"></span>
+        <div class="grow"></div>
+        <button id="layout" title="Auto layout">
+          <i data-lucide="network"></i>Auto layout
+        </button>
+      </div>
+      <div id="canvas">
+        <div id="world">
+          <svg id="edges" width="100%" height="100%"></svg>
+          <div id="nodes"></div>
+        </div>
+      </div>
+      <div class="tools">
+        <button id="minus" aria-label="Zoom out">−</button
+        ><span id="zoom"></span><button id="plus" aria-label="Zoom in">+</button
+        ><button id="fit" title="Fit"><i data-lucide="maximize"></i></button>
+      </div>
+      <div id="health"></div>
+    </article>
+    <aside id="right"></aside>
+  </main>
+  <footer>
+    <div class="row">
+      <i data-lucide="chart-no-axes-combined"></i>
+      <h2>Live metrics</h2>
+      <div class="grow"></div>
+      <small>Last 60 seconds</small
+      ><button id="logs"><i data-lucide="scroll-text"></i>Event log</button>
+    </div>
+    <div id="charts"></div>
+  </footer>
+  <dialog></dialog>
+  <script type="module" src="/main.js"></script>
+</html>
