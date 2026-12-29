@@ -1,0 +1,30 @@
+# Faultline · Codex Evidence Pack
+
+[Live app](https://serpentile-c137.github.io/faultline/) · [Source history](https://github.com/serpentile-c137/faultline/commits/master/) · [First Pages deployment](https://github.com/serpentile-c137/faultline/actions/runs/52454581991)
+
+## Build record
+
+The project began in an empty workspace. The initial sandbox and its tests were committed together after implementation. This is a retrospective map of the work, not a timestamped transcript of each stage.
+
+| Stage | Codex work and decision | Evidence |
+|---|---|---|
+| Understand | Reviewed the challenge rubric and narrowed the project to practicing outages without cloud resources. | [Brief](https://www.geeksforgeeks.org/build-with-codex-access-code), README walkthrough |
+| Plan | Combined visual architecture experiments with timed recovery and a measurable success condition. | Three scenarios and recovery targets in main.js |
+| Design | Chose a deterministic capacity model for reproducible drills. Isolated math from DOM updates. | engine.js, README limitations |
+| Build | Implemented the canvas, failure controls, charts and scoring, followed by routing, persistence and reporting. | [Baseline](https://github.com/serpentile-c137/faultline/commit/ea581d1), [Extension](https://github.com/serpentile-c137/faultline/commit/20a2fb4) |
+| Debug | Replaced whole-library icon imports with selected icons after Vite flagged a 508.59 kB JS bundle. The initial optimized build emitted 18.02 kB and the extended one 23.19 kB. | main.js imports, npm run build |
+| Verify | Used Node tests for the model and Chrome via Playwright for user journeys. | engine.test.js, smoke.mjs |
+| Ship | Set relative asset paths for the repository subdirectory. Enabled GitHub Pages and checked the public build. | package.json and deployment above |
+| Automate | Added clean install, unit tests and build on pushes and PRs. The publish job depends on the build. | [.github/workflows/check.yml](.github/workflows/check.yml) |
+
+## Model and effort disclosure
+
+Codex handled implementation, review, test execution and deployment. The continuation session identifies GPT-6. No per-task reasoning-effort values or earlier model-selection logs were recorded in the repository. No model-switching claim is made. The optional browser model in the app is separate from Codex.
+
+The verification effort focused on simulation invariants and multi-step recovery. For example, adding compute alone cannot fix a storage bottleneck. The tests check both the intermediate failure and the recovered state. Formatting was handled by Prettier, arithmetic by the simulation engine, and repeated build checks by CI.
+
+## Reproduction
+
+Follow README.md. Browser checks cover a disconnected route, slot restoration, URL restoration, fault injection and all three incident reports. Browser-local AI generation depends on a compatible installed model and was not verified.
+
+Verified six Node tests and the production build. The first public probe reached Pages before deployment finished. After the publish job succeeded, the extended Chrome suite passed against the public URL, including all three recovery paths.

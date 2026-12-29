@@ -1,11 +1,26 @@
 # Faultline
 
-Run npm ci and npm run dev with Node 22.12+ and open the local URL. Use npm run build for a static dist directory.
+[Launch the simulator](https://serpentile-c137.github.io/faultline/) · [Codex evidence](EVIDENCE.md) · [Build checks](https://github.com/serpentile-c137/faultline/actions)
 
-Try Incidents → Flash sale. Add three API servers and two caches. Watch throughput recover and hold the target for five simulated seconds. In Sandbox, click a component to inspect it or take it offline. Reset clears the current design. Refreshing clears all session data.
+Practice responding to an outage without touching real infrastructure. Test an architecture, watch requests fail, and recover under a 90-second simulated clock. No sign-in or cloud credentials required.
 
-## Model
+![Faultline sandbox](preview.png)
 
-Every simulated second, deterministic waves vary the request rate. The smallest tier capacity caps throughput. Each balancer handles 9000 requests/s, gateway 4000, API server 1800 and database 1200. Each cache adds twice the base storage capacity. Latency is a synthetic utilization curve with error and delay penalties. Edges show automatic routing by tier. Dragging changes layout only. Charts start with a simulated baseline. These assumptions support repeatable exercises and cannot predict real deployments.
+## A 90-second walkthrough
 
-The score starts at 1000 and deducts five points per second, one per 500 failed requests and ten per node. Timeout scores zero.
+1. Open Sandbox and inject a 3× traffic spike. Compare incoming demand with completed requests. Stop the fault.
+2. Start Incidents → Flash sale. Open Terminal and run `scale api 5`. Throughput still falls short because storage is saturated. Run `scale cache 3`, close the terminal and hold the recovery target for five seconds.
+3. Open Postmortem and download the timeline. Compare costs against the baseline of $0.34/hour. Local AI commentary requires an already available browser LanguageModel. The report works independently.
+4. Reset and select a server → Edit incoming routes. Disconnect its load balancer and inspect the new error rate. Save & share stores three local slots or copies a URL containing the design. Anyone with the URL can read it. To load a link, open it in a fresh tab.
+
+Terminal commands include `status`, `logs`, `restart 3` and `scale api 5`. Scale increases replicas to a target count. Select nodes to remove replicas. The 16-node limit keeps the canvas legible.
+
+## Reproduce
+
+Use Node 22.12+ and npm. Run `npm ci`, then `npm run dev`. In another terminal run `npm test` and `node smoke.mjs` with Chrome installed. Override LAB_URL for a deployed build. Run `npm run build` to generate dist. GitHub Actions checks pushes and pull requests and publishes master to Pages.
+
+## Simulation boundaries
+
+Every simulated second, deterministic waves vary request volume. The smallest reachable tier capacity caps throughput. Each balancer handles 9,000 requests/s, gateway 4,000, API server 1,800 and database 1,200. Each cache adds twice the base storage capacity. Routes determine reachability between adjacent tiers. Capacity is pooled within a tier, so the model does not simulate per-path queues. Dragging changes layout only. Latency is a synthetic utilization curve with error and delay penalties. Charts start with a simulated baseline. Prices are illustrative and include offline instances. Use these exercises for learning, not production sizing.
+
+The score starts at 1,000 and deducts five points per second, one per 500 failed requests and ten per node. Timeout scores zero. Pausing freezes simulated time. Scores are for self-practice.
