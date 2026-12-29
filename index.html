@@ -11,14 +11,17 @@
       <button id="lab" class="selected">
         <i data-lucide="workflow"></i>Sandbox</button
       ><button id="missions"><i data-lucide="siren"></i>Incidents</button>
-      <button id="projects">Save &amp; share</button>
+      <button id="templates">Templates</button
+      ><button id="records">Records</button
+      ><button id="projects">Save &amp; share</button>
     </nav>
     <div class="grow"></div>
-    <span id="live"></span
+    <button id="guide">Quick tour</button><span id="live"></span
     ><button id="reset" title="Reset simulation">
       <i data-lucide="rotate-ccw"></i></button
     ><button id="pause"></button>
   </header>
+  <div id="coach" hidden></div>
   <main>
     <aside>
       <h3>Components</h3>
@@ -67,7 +70,9 @@
       <i data-lucide="chart-no-axes-combined"></i>
       <h2>Live metrics</h2>
       <div class="grow"></div>
-      <small>Last 60 seconds</small><button id="terminal">›_ Terminal</button
+      <button id="commander">✦ Commander</button
+      ><button id="replay">▷ Replay</button
+      ><button id="terminal">›_ Terminal</button
       ><button id="logs"><i data-lucide="scroll-text"></i>Event log</button>
     </div>
     <div id="charts"></div>

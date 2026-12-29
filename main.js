@@ -57,6 +57,8 @@ const icons = {
 };
 import {
   simulate,
+  plan,
+  capacity,
   tiers,
   linked,
   hourly,
@@ -105,7 +107,26 @@ const scenarios = [
     "Cold cache",
     "Cache reads are failing. Recover the cache or scale storage.",
   ],
+  ["Database blackout", "The primary is offline. Restore database access."],
+  ["Severed ingress", "The load balancer lost its client route. Reconnect it."],
+  [
+    "Gateway overload",
+    "Demand doubled behind a single gateway. Increase capacity across the stack.",
+  ],
 ];
+const designs = {
+  "Web store": [0, 1, 2, 2, 3, 4],
+  "Lean API": [0, 1, 2, 4],
+  "Read cluster": [0, 1, 2, 2, 2, 3, 3, 4, 4],
+  "Edge gateway": [0, 5, 5, 1, 2, 2, 2, 3, 3, 4],
+};
+let frames = [],
+  archive = [],
+  tour = 0,
+  records = {};
+try {
+  records = JSON.parse(localStorage.getItem("fl.records")) || {};
+} catch {}
 let nodes,
   seq,
   t,
@@ -122,30 +143,46 @@ let nodes,
   elapsed,
   stats;
 const add = (k, x, y) => nodes.push({ k, x, y, id: ++seq, down: false });
-function reset(m = -1) {
+function reset(m = -1, design = designs["Web store"], rate = 2400) {
+  frames = [];
+  document.querySelectorAll(".hint").forEach((e) => e.classList.remove("hint"));
+  tour = 0;
+  $("coach").hidden = true;
   nodes = [];
   seq = t = stable = lost = elapsed = 0;
   paused = false;
   active = -1;
   mission = m;
-  choice = Math.max(m, 0);
+  choice = m > 2 ? 0 : Math.max(m, 0);
   level = 3;
   scale = 1;
   events = [];
   history = [];
-  [0, 1, 2, 2, 3, 4].forEach((k) => add(k));
-  $("traffic").value = 2400;
+  design.forEach((k) => add(k));
+  if (m === 5) add(5);
+  $("traffic").value = rate;
   $("traffic").disabled = m >= 0;
   $("lab").classList.toggle("selected", m < 0);
   $("missions").classList.toggle("selected", m >= 0);
   $("title").textContent = m < 0 ? "System topology" : scenarios[m][0];
-  for (let i = -59; i < 0; i++) history.push(simulate(nodes, 2400, -1, 3, i));
+  for (let i = -59; i < 0; i++) history.push(simulate(nodes, rate, -1, 3, i));
   log("Simulation started");
-  if (m >= 0) inject();
+  if (m === 3) {
+    nodes.find((n) => n.k === 4).down = true;
+    log("Primary database offline");
+  } else if (m === 4) {
+    nodes[1].block = [nodes[0].id];
+    log("Client route lost");
+  } else if (m >= 0) {
+    if (m === 5) level = 2;
+    inject();
+  }
   panel();
   render();
 }
 function log(msg) {
+  if (mission >= 0 && frames.length && frames.at(-1).t === t)
+    frames.at(-1).events.unshift("+" + t + "s · " + msg);
   events.unshift(`+${t}s · ${msg}`);
 }
 function inject() {
@@ -170,7 +207,7 @@ function inject() {
 function panel() {
   const r = $("right");
   if (mission >= 0) {
-    r.innerHTML = `<h3>Incident response</h3><small>Challenge 0${mission + 1} / 03</small><h2>${scenarios[mission][0]}</h2><p>${scenarios[mission][1]}</p><section><h3>Recovery target</h3><p>Keep errors below 1% and latency under 100 ms for 5 consecutive seconds.</p><div id="progress"></div></section><button class="primary" id="exit">Exit incident</button>`;
+    r.innerHTML = `<h3>Incident response</h3><small>Challenge 0${mission + 1} / 06</small><h2>${scenarios[mission][0]}</h2><p>${scenarios[mission][1]}</p><section><h3>Recovery target</h3><p>Keep errors below 1% and p95 latency under 100 ms for 5 consecutive seconds.</p><div id="progress"></div></section><button class="primary" id="exit">Exit incident</button>`;
     $("exit").onclick = () => reset();
     return;
   }
@@ -332,7 +369,7 @@ function inspect(n) {
       "Adjust requests per second with the traffic slider.",
       "Routes up to 9,000 requests/s per instance.",
       "Processes 1,800 requests/s per instance.",
-      "Each live cache adds twice the base database capacity to effective throughput.",
+      "Each cache serves up to 6,000 requests/s. One cache handles two of every three reads. A live database route is required.",
       "Handles 1,200 requests/s before caching.",
       "Optional upstream tier. Handles 4,000 requests/s per gateway.",
     ][n.k],
@@ -342,7 +379,7 @@ function inspect(n) {
 const metrics = [
   ["Incoming traffic", "load", "req/s", "#72acff", "radio"],
   ["Throughput", "ok", "req/s", "#47dba7", "activity"],
-  ["Latency", "latency", "ms", "#c096ff", "clock"],
+  ["P95 latency", "latency", "ms", "#c096ff", "clock"],
   ["Error rate", "error", "%", "#ff806c", "triangle-alert"],
 ];
 $("charts").innerHTML = metrics
@@ -371,13 +408,20 @@ function update(tick) {
       : "High latency";
   $("health").style.color = good ? "var(--green)" : "#ff806c";
   nodes.forEach((n) => {
-    const count = nodes.filter((a) => a.k === n.k && stats.live.has(a)).length;
+    const used = stats.counts.get(n);
+    const el = $("n" + n.id);
+    el.style.setProperty(
+      "--fill",
+      Math.round((100 * used) / capacity[n.k]) + "%",
+    );
+    el.style.setProperty("--accent", colors[n.k]);
+    el.classList.toggle("limited", !!stats.drops[n.k]);
+    el.title = "#" + n.id + " · " + used + " requests processed";
     $("n" + n.id).querySelector("small").textContent = n.down
       ? "Offline"
       : !stats.live.has(n)
         ? "Unrouted"
-        : Math.round((n.k ? stats.ok : stats.load) / count).toLocaleString() +
-          " rps";
+        : used.toLocaleString() + " rps";
   });
   for (const [, key, , c] of metrics) {
     $(key).textContent =
@@ -393,6 +437,19 @@ function update(tick) {
     $("p" + key).innerHTML =
       `<defs><linearGradient id="g${key}" x2="0" y2="1"><stop stop-color="${c}" stop-opacity=".3"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient></defs><polygon points="0,60 ${line} 300,60" fill="url(#g${key})"/><polyline points="${line}" stroke="${c}" fill="none" stroke-width="1.8"/>`;
   }
+  if (tour && !tick) guideStep();
+  if (mission >= 0 && (tick || !frames.length)) {
+    frames.push({
+      t,
+      load: stats.load,
+      ok: stats.ok,
+      error: stats.error,
+      latency: stats.latency,
+      nodes: structuredClone(nodes),
+      events: events.filter((e) => e.startsWith("+" + t + "s")),
+      cost: hourly(nodes),
+    });
+  }
   if (mission >= 0) {
     if (tick) {
       elapsed++;
@@ -404,6 +461,24 @@ function update(tick) {
     if (tick && (stable >= 5 || elapsed >= 90)) {
       paused = true;
       const m = mission;
+      archive = frames;
+      const score =
+        stable >= 5
+          ? Math.max(
+              0,
+              1000 - elapsed * 5 - Math.floor(lost / 500) - nodes.length * 10,
+            )
+          : 0;
+      const best = score > (records[m]?.score ?? -1) && stable >= 5;
+      if (stable >= 5) {
+        records[m] = {
+          score: Math.max(score, records[m]?.score || 0),
+          time: Math.min(elapsed, records[m]?.time || Infinity),
+        };
+        try {
+          localStorage.setItem("fl.records", JSON.stringify(records));
+        } catch {}
+      }
       mission = -1;
       $("missions").classList.remove("selected");
       $("lab").classList.add("selected");
@@ -419,16 +494,20 @@ function update(tick) {
           "Demand tripled. Scale both compute and storage before a surge.",
           "An API instance failed. Keep spare compute capacity.",
           "Cache loss overwhelmed storage. Add cache redundancy.",
+          "The primary went offline. Provide a standby database.",
+          "Ingress lost its route. Monitor route reachability.",
+          "A single gateway saturated. Scale ingress and downstream capacity together.",
         ][m],
         ...events.slice().reverse(),
       ].join("\n");
       show(
         stable >= 5 ? "Incident resolved" : "Time expired",
-        `Score ${stable >= 5 ? Math.max(0, 1000 - elapsed * 5 - Math.floor(lost / 500) - nodes.length * 10) : 0} / 1000<br>${elapsed}s elapsed · ${lost.toLocaleString()} failed requests<br>${events.join("<br>")}`,
+        `Score ${score} / 1000 ${best ? "★ Personal best" : ""}<br>${elapsed}s elapsed · ${lost.toLocaleString()} failed requests<br>${events.join("<br>")}`,
         {
           Postmortem: () => review(report),
+          "Replay incident": replay,
           Retry: () => reset(m),
-          "Next incident": () => reset((m + 1) % 3),
+          "Next incident": () => reset((m + 1) % scenarios.length),
         },
       );
       $("traffic").disabled = false;
@@ -708,4 +787,230 @@ function review(report) {
       "data:text/plain;charset=utf-8," +
       encodeURIComponent(report + "\n" + $("analysis").textContent));
   ai.after(download);
+}
+
+$("templates").onclick = () =>
+  show(
+    "Architecture templates",
+    "Load a fresh sandbox. This replaces the current workspace.",
+    Object.fromEntries(
+      Object.entries(designs).map(([label, d], i) => [
+        label +
+          " · " +
+          d.length +
+          " nodes · $" +
+          hourly(d.map((k) => ({ k }))).toFixed(2) +
+          "/h",
+        () => reset(-1, d, [2400, 900, 4200, 4500][i]),
+      ]),
+    ),
+  );
+$("records").onclick = () => {
+  const wins = Object.values(records);
+  show(
+    "Personal records",
+    "Saved on this device.<br>" +
+      scenarios
+        .map(
+          ([name], i) =>
+            `<div class="result">${name}<b>${records[i] ? Number(records[i].score) + " pts · " + Number(records[i].time) + "s" : "—"}</b></div>`,
+        )
+        .join("") +
+      "<h3>Achievements</h3>" +
+      [
+        [wins.length, "First recovery"],
+        [wins.some((x) => x.time <= 15), "Rapid response · 15s or less"],
+        [wins.some((x) => x.score >= 850), "Precision · 850 points"],
+        [wins.length === 6, "All six incidents"],
+      ]
+        .map(
+          ([yes, name]) =>
+            `<div class="result">${name}<b>${yes ? "★ Earned" : "Locked"}</b></div>`,
+        )
+        .join(""),
+  );
+};
+$("guide").onclick = () =>
+  show(
+    "Learn by doing",
+    "Start a fresh sandbox and repair a traffic spike in three steps.",
+    {
+      "Start tour": () => {
+        reset();
+        tour = 1;
+        guideStep();
+      },
+    },
+  );
+function guideStep() {
+  const coach = $("coach");
+  coach.hidden = false;
+  if (tour === 1 && active === 0) tour = 2;
+  if (tour === 2 && nodes.filter((n) => n.k === 2 && !n.down).length >= 5)
+    tour = 3;
+  if (
+    tour === 3 &&
+    stats.error < 1 &&
+    active === 0 &&
+    nodes.filter((n) => n.k === 3 && !n.down).length >= 3
+  )
+    tour = 4;
+  coach.innerHTML =
+    "<b>" +
+    [
+      "",
+      "1 / 3 · Inject a 3× traffic spike",
+      "2 / 3 · Add three API servers",
+      "3 / 3 · Add two caches",
+      "✓ Recovery complete",
+    ][tour] +
+    "</b> " +
+    [
+      "",
+      "Select Traffic spike and press Inject fault.",
+      "Click API server until five are online. Watch the database.",
+      "Click Cache until three are online. Watch the error rate.",
+      "Compare incoming traffic with throughput. Try an incident next.",
+    ][tour] +
+    "<button>End tour</button>";
+  coach.querySelector("button").onclick = () => {
+    tour = 0;
+    coach.hidden = true;
+    document
+      .querySelectorAll(".hint")
+      .forEach((e) => e.classList.remove("hint"));
+  };
+  document.querySelectorAll(".hint").forEach((e) => e.classList.remove("hint"));
+  [
+    null,
+    $("inject"),
+    $("library").children[1],
+    $("library").children[2],
+    $("missions"),
+  ][tour]?.classList.add("hint");
+}
+$("commander").onclick = () => {
+  const p = plan(nodes, +$("traffic").value, active, level, t);
+  const steps = p.actions.map((a) =>
+    a.id ? "Restore #" + a.id + " and its routes" : "Add " + names[a.k],
+  );
+  if (active === 3) steps.push("Stop the network delay fault");
+  const summary = `At +${t}s, ${stats.load - stats.ok} of ${stats.load} requests failed. ${stats.queued} queue waits. P95 ${stats.latency} ms. ${stats.drops
+    .map((d, k) => (d ? names[k] + ": " + d + " drops" : ""))
+    .filter(Boolean)
+    .join(", ")}`;
+  show(
+    "Incident commander",
+    summary +
+      "<section><h3>Local recovery planner</h3><p>" +
+      (steps.length
+        ? steps.join("<br>")
+        : stats.error
+          ? "Inspect blocked routes or free node slots."
+          : "No intervention needed.") +
+      "</p>Projected errors <b>" +
+      p.result.error.toFixed(2) +
+      "%</b> · $" +
+      hourly(p.state).toFixed(2) +
+      '/h<br><small>Search uses the current traffic sample. No changes applied.</small></section><div id="brief"></div>',
+  );
+  const target = $("brief");
+  if (window.LanguageModel) {
+    const b = document.createElement("button");
+    b.className = "tile";
+    b.textContent = "Explain with local AI";
+    target.before(b);
+    b.onclick = async () => {
+      let model;
+      try {
+        b.disabled = true;
+        if ((await LanguageModel.availability()) !== "available") throw Error();
+        model = await LanguageModel.create();
+        target.textContent = await model.prompt(
+          "Explain this simulated outage and the proposed plan in 60 words. " +
+            summary +
+            " Plan: " +
+            steps.join(", "),
+        );
+      } catch {
+        target.textContent =
+          "Language model unavailable. The local search planner remains active.";
+      } finally {
+        model?.destroy();
+      }
+    };
+  }
+};
+$("replay").onclick = replay;
+function replay() {
+  const list = (mission >= 0 ? frames : archive).slice();
+  if (!list.length)
+    return show("Incident replay", "Start an incident to record its timeline.");
+  show(
+    "Incident replay",
+    '<div id="scene"></div><div id="strip"></div><input aria-label="Replay second" id="seek" type="range" min="0" max="' +
+      (list.length - 1) +
+      '" value="0"><div id="readout"></div><button id="playback">Play</button>',
+  );
+  const seek = $("seek"),
+    play = $("playback");
+  $("strip").innerHTML = list
+    .map(
+      (f, i) =>
+        `<button title="+${i}s" style="height:${5 + f.error * 0.4}px;background:${f.error >= 1 ? "#ff825b" : "#48dcb0"}"></button>`,
+    )
+    .join("");
+  Array.from($("strip").children).forEach(
+    (el, i) =>
+      (el.onclick = () => {
+        seek.value = i;
+        draw();
+      }),
+  );
+  function draw() {
+    const f = list[+seek.value],
+      live = reachable(f.nodes);
+    $("scene").innerHTML = tiers(f.nodes)
+      .map(
+        (g) =>
+          "<div>" +
+          g
+            .map(
+              (n) =>
+                `<small style="color:${live.has(n) ? colors[n.k] : "#ff726c"}">${names[n.k]} #${n.id} ${live.has(n) ? "" : "×"}</small>`,
+            )
+            .join("") +
+          "</div>",
+      )
+      .join("");
+    $("readout").innerHTML =
+      `<b>+${f.t}s · ${f.error.toFixed(1)}% errors</b><p>${f.ok}/${f.load} rps · P95 ${f.latency} ms · $${f.cost.toFixed(2)}/h<br>${f.events.join("<br>")}</p>`;
+  }
+  let timer;
+  function stop() {
+    clearInterval(timer);
+    timer = null;
+    play.textContent = "Play";
+  }
+  play.onclick = () => {
+    if (timer) return stop();
+    if (+seek.value === list.length - 1) seek.value = 0;
+    draw();
+    play.textContent = "Pause";
+    timer = setInterval(() => {
+      if (!play.isConnected || !dialog.open) return stop();
+      seek.value = +seek.value + 1;
+      draw();
+      if (+seek.value === list.length - 1) stop();
+    }, 650);
+  };
+  seek.oninput = draw;
+  dialog.addEventListener(
+    "close",
+    () => {
+      if (!dialog.open || !play.isConnected) stop();
+    },
+    { once: true },
+  );
+  draw();
 }

@@ -28,3 +28,11 @@ The verification effort focused on simulation invariants and multi-step recovery
 Follow README.md. Browser checks cover a disconnected route, slot restoration, URL restoration, fault injection and all three incident reports. Browser-local AI generation depends on a compatible installed model and was not verified.
 
 Verified six Node tests and the production build. The first public probe reached Pages before deployment finished. After the publish job succeeded, the extended Chrome suite passed against the public URL, including all three recovery paths.
+
+## Phase 1 iteration
+
+The original pooled throughput model could not describe partially successful cache reads. The new engine routes each request, tracks per-instance service times, and accounts for every dropped request. A regression test exposed an absent API tier being skipped during routing. The engine now fails closed when a mandatory tier is absent. The cache saturation test now checks continued cache service and database drops independently.
+
+The local recovery planner compares possible repairs against the same requests before suggesting changes. An automated test verifies a recovered flash-sale projection and confirms the input fleet remains unchanged. No cloud credentials are required.
+
+The Phase 1 local check passed ten Node tests and six Chrome incident recoveries. Additional browser checks cover guided onboarding, templates, planner output, route removal, saved designs, timeline playback and seeking, persistent achievements and a 390-pixel viewport width check. The optional browser language model was not tested.
