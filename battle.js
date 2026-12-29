@@ -3,12 +3,15 @@ export function encode(nodes, rate) {
   return btoa(
     JSON.stringify([
       rate,
-      nodes.map((n) => [n.id, n.k, n.x, n.y, n.block || [], n.down]),
-    ]),
+      nodes.map((n) => [n.id, n.k, n.x, n.y, n.block || [], n.down, n.custom]),
+    ]).replace(
+      /[^\x00-\x7f]/g,
+      (ch) => "\\u" + ch.charCodeAt(0).toString(16).padStart(4, "0"),
+    ),
   );
 }
 export function contest(code) {
-  if (code.length > 30000) throw Error();
+  if (code.length > 110000) throw Error();
   const [left, right, fault] = JSON.parse(atob(code));
   if (![0, 1, 2, 3].includes(fault)) throw Error();
   const a = decode(left),
@@ -38,7 +41,7 @@ export function summarize(nodes, rows) {
     load,
     cost,
     latency,
-    efficiency: ok / rows.length / cost,
+    efficiency: cost ? ok / rows.length / cost : null,
     error: ((load - ok) * 100) / load,
   };
 }

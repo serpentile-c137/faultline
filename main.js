@@ -62,6 +62,8 @@ import {
   simulate,
   plan,
   capacity,
+  serviceRate,
+  validCustom,
   tiers,
   linked,
   hourly,
@@ -312,7 +314,7 @@ function render() {
       n.left = (n.x ?? 0.12 + (0.76 * i) / (groups.length - 1)) * width;
       n.top = (n.y ?? (j + 0.5) / g.length) * height;
       const same = g.filter((a) => a.k === n.k);
-      html += `<button class="node ${n.down ? "down" : ""}" id="n${n.id}" style="left:${n.left}px;top:${n.top}px"><span class="dot"></span>${badge(n.k)}${names[n.k]}${same.length > 1 ? " " + (same.indexOf(n) + 1) : ""}<small></small></button>`;
+      html += `<button class="node ${n.down ? "down" : ""}" id="n${n.id}" style="left:${n.left}px;top:${n.top}px"><span class="dot"></span>${badge(n.k)}<span class="nodeName">${display(n)}${!n.custom && same.length > 1 ? " " + (same.indexOf(n) + 1) : ""}</span><small></small></button>`;
       if (i)
         for (const a of groups[i - 1]) {
           if (!linked(a, n)) continue;
@@ -327,6 +329,16 @@ function render() {
   $("nodes").innerHTML = html;
   nodes.forEach((n) => {
     const b = $("n" + n.id);
+    const info = infoButton(n);
+    info.classList.add("onNode");
+    b.after(info);
+    const position = () => {
+      info.style.left = b.style.left;
+      info.style.top = b.style.top;
+      info.style.marginLeft = -b.offsetWidth / 2 + 4 + "px";
+      info.style.marginTop = -b.offsetHeight / 2 + 4 + "px";
+    };
+    position();
     b.onpointerdown = (e) => {
       const x = e.clientX,
         y = e.clientY,
@@ -335,6 +347,7 @@ function render() {
       b.onpointermove = (p) => {
         b.style.left = n.left + (p.clientX - x) / ratio + "px";
         b.style.top = n.top + (p.clientY - y) / ratio + "px";
+        position();
       };
       b.onpointerup = (p) => {
         if (Math.hypot(p.clientX - x, p.clientY - y) < 5) inspect(n);
@@ -381,7 +394,7 @@ function inspect(n) {
     actions[n.down ? "Restart" : "Take offline"] = () => {
       n.down = !n.down;
       n.fault = false;
-      log(names[n.k] + (n.down ? " offline" : " restarted"));
+      log(display(n) + (n.down ? " offline" : " restarted"));
       render();
     };
   if (
@@ -390,27 +403,11 @@ function inspect(n) {
   )
     actions.Remove = () => {
       nodes.splice(nodes.indexOf(n), 1);
-      log(names[n.k] + " removed");
+      log(display(n) + " removed");
       render();
     };
-  show(
-    names[n.k],
-    [
-      "Adjust requests per second with the traffic slider.",
-      "Routes up to 9,000 requests/s per instance.",
-      "Processes 1,800 requests/s per instance.",
-      "Each cache serves up to 6,000 requests/s. One cache handles two of every three reads. A live database route is required.",
-      "Handles 1,200 requests/s before caching.",
-      "Optional upstream tier. Handles 4,000 requests/s per gateway.",
-      "Buffers work before compute. Raises allowed worker queue wait from 12 to 65 ms. Capacity 12,000/s.",
-      "Serves every second request at the edge. Capacity 24,000/s.",
-      "Shares database reads and keeps serving if the primary fails. Capacity 1,200/s.",
-      "Rejects requests when all databases are down or after 50 API or database drops in one second.",
-      "Scales each API worker up to 3× to meet incoming demand. The hourly estimate includes a flat scaling fee.",
-      "Shares API traffic. Capacity 2,400/s with 8 ms startup per cohort.",
-    ][n.k],
-    actions,
-  );
+  if (n.custom) actions["Edit component"] = () => builder(n);
+  show(display(n), explanation(n), actions);
 }
 const metrics = [
   ["Incoming traffic", "load", "req/s", "#72acff", "radio"],
@@ -449,7 +446,7 @@ function update(tick) {
     el.style.setProperty(
       "--fill",
       Math.round(
-        (100 * used) / (capacity[n.k] * (n.k === 2 ? stats.multiplier : 1)),
+        (100 * used) / (serviceRate(n) * (n.k === 2 ? stats.multiplier : 1)),
       ) + "%",
     );
     el.style.setProperty("--accent", colors[n.k]);
@@ -559,33 +556,41 @@ function update(tick) {
   }
   paint();
 }
-function insert(k, x, y) {
+function insert(k, x, y, custom) {
   if (nodes.length >= 16)
     return show("Canvas full", "Remove a component to free a slot.");
   add(k, x, y);
-  log(names[k] + " added");
+  if (custom) nodes.at(-1).custom = { ...custom };
+  log(display(nodes.at(-1)) + " added");
   render();
 }
-for (const k of names.keys()) {
-  if (!k) continue;
-  const b = document.createElement("button");
-  b.className = "tile";
-  b.draggable = true;
-  b.innerHTML = badge(k) + names[k] + icon("grip-vertical");
-  b.onclick = () => insert(k);
-  b.ondragstart = (e) => e.dataTransfer.setData("text/plain", k);
-  $(k < 6 ? "library" : "extras").append(b);
-}
+let presets = [];
+try {
+  presets = JSON.parse(localStorage.getItem("fl.custom") || "[]").filter(
+    (n) =>
+      Number.isInteger(n.k) &&
+      n.k > 0 &&
+      n.k < names.length &&
+      validCustom(n.custom),
+  );
+} catch {}
+for (const k of names.keys())
+  if (k) libraryItem({ k }, $(k < 6 ? "library" : "extras"));
+refreshCustom();
+$("createCustom").onclick = () => builder();
 $("canvas").ondragover = (e) => e.preventDefault();
 $("canvas").ondrop = (e) => {
   e.preventDefault();
-  const k = +e.dataTransfer.getData("text/plain"),
+  const data = e.dataTransfer.getData("text/plain"),
+    preset = data.startsWith("preset:") ? presets[Number(data.slice(7))] : null,
+    k = preset?.k ?? +data,
     r = $("world").getBoundingClientRect();
   if (Number.isInteger(k) && k > 0 && k < names.length)
     insert(
       k,
       Math.min(0.9, Math.max(0.1, (e.clientX - r.left) / r.width)),
       Math.min(0.85, Math.max(0.15, (e.clientY - r.top) / r.height)),
+      preset?.custom,
     );
 };
 $("layout").onclick = () => {
@@ -641,7 +646,7 @@ function routes(n, parents) {
   const buttons = {};
   for (const a of parents) {
     const on = linked(a, n);
-    buttons[(on ? "Disconnect " : "Connect ") + names[a.k] + " #" + a.id] =
+    buttons[(on ? "Disconnect " : "Connect ") + label(a) + " #" + a.id] =
       () => {
         n.block = on
           ? [...(n.block || []), a.id]
@@ -652,7 +657,7 @@ function routes(n, parents) {
       };
   }
   show(
-    names[n.k] + " #" + n.id,
+    display(n) + " #" + n.id,
     "Toggle upstream connections. Unreachable instances contribute no capacity.",
     buttons,
   );
@@ -663,16 +668,11 @@ $("budget").onclick = () =>
     "$" +
       (730 * hourly(nodes)).toFixed(2) +
       " per 730 hours, including offline nodes.<br>" +
-      names
-        .slice(1)
+      nodes
+        .filter((n) => n.k)
         .map(
-          (name, i) =>
-            name +
-            " · " +
-            nodes.filter((n) => n.k === i + 1).length +
-            " × $" +
-            hourly([{ k: i + 1 }]).toFixed(2) +
-            "/h",
+          (n) =>
+            display(n) + " #" + n.id + " · $" + hourly([n]).toFixed(2) + "/h",
         )
         .join("<br>"),
   );
@@ -693,18 +693,13 @@ function restore(code) {
   }
 }
 $("projects").onclick = () => {
-  const code = btoa(
-    JSON.stringify([
-      +$("traffic").value,
-      nodes.map((n) => [
-        n.id,
-        n.k,
-        n.x,
-        n.y,
-        (n.block || []).filter((id) => nodes.some((a) => a.id === id)),
-        n.down && !n.fault,
-      ]),
-    ]),
+  const code = encode(
+    nodes.map((n) => ({
+      ...n,
+      down: n.down && !n.fault,
+      block: n.block?.filter((id) => nodes.some((a) => a.id === id)),
+    })),
+    +$("traffic").value,
   );
   const url = location.href.split("#")[0] + "#lab=" + code;
   const actions = {
@@ -779,7 +774,7 @@ $("terminal").onclick = () => {
             "#" +
             a.id +
             " " +
-            names[a.k] +
+            label(a) +
             " · " +
             (a.down ? "offline" : stats.live.has(a) ? "ready" : "unrouted"),
         )
@@ -931,8 +926,8 @@ function guideStep() {
   [
     null,
     $("inject"),
-    $("library").children[1],
-    $("library").children[2],
+    $("library").children[1].firstChild,
+    $("library").children[2].firstChild,
     $("missions"),
   ][tour]?.classList.add("hint");
 }
@@ -969,7 +964,7 @@ $("commander").onclick = () => {
     if (active === 3) actions.push("Stop network delay");
     const failed = nodes
       .filter((n) => n.down)
-      .map((n) => names[n.k] + " #" + n.id);
+      .map((n) => label(n) + " #" + n.id);
     return {
       facts:
         "At " +
@@ -1082,7 +1077,7 @@ function replay() {
           g
             .map(
               (n) =>
-                `<small style="color:${live.has(n) ? colors[n.k] : "#ff726c"}">${names[n.k]} #${n.id} ${live.has(n) ? "" : "×"}</small>`,
+                `<small style="color:${live.has(n) ? colors[n.k] : "#ff726c"}">${display(n)} #${n.id} ${live.has(n) ? "" : "×"}</small>`,
             )
             .join("") +
           "</div>",
@@ -1213,9 +1208,9 @@ function runBattle(a, b, fault, rate) {
           " · " +
           sides[j].length +
           " nodes</b><p>" +
-          names
-            .map((name, k) => {
-              const count = sides[j].filter((n) => n.k === k).length;
+          Array.from(new Set(sides[j].map(display)))
+            .map((name) => {
+              const count = sides[j].filter((n) => display(n) === name).length;
               return count ? count + " " + name : "";
             })
             .filter(Boolean)
@@ -1240,7 +1235,7 @@ function runBattle(a, b, fault, rate) {
           " ms mean p95<br>$" +
           s.cost.toFixed(2) +
           "/h<br>" +
-          Math.round(s.efficiency).toLocaleString() +
+          (s.cost ? Math.round(s.efficiency).toLocaleString() : "—") +
           " rps per $/h</p></div>",
       )
       .join("");
@@ -1349,3 +1344,181 @@ window.onhashchange = () => {
   if (location.hash.startsWith("#lab=")) restore(location.hash.slice(5));
   route();
 };
+
+function label(n) {
+  return n.custom?.name ?? names[n.k];
+}
+function escaped(text) {
+  const span = document.createElement("span");
+  span.textContent = text;
+  return span.innerHTML;
+}
+function display(n) {
+  return escaped(label(n));
+}
+function purpose(k) {
+  return [
+    "Generates the requests entering your architecture. Change the traffic slider to see how rising demand affects errors and latency.",
+    "Distributes incoming requests across reachable downstream instances in round-robin order. Add a second balancer if this tier saturates.",
+    "Runs application logic and sends reads to cache or storage. Add workers when API requests queue or drop.",
+    "Serves repeated reads without querying storage each time. One cache handles two in three reads. Each worker still needs a live database route.",
+    "Stores application data and answers reads that miss the cache. A replica can share the load or take over when the primary fails.",
+    "Acts as the entry point before load balancing. Every request that misses the CDN passes through this tier, so a single gateway can limit throughput.",
+    "Buffers traffic ahead of compute. Workers can wait up to 65 ms instead of 12 ms before dropping a request. Watch the trade-off in p95 latency.",
+    "A content delivery network serves alternating requests at the edge. Those hits skip the rest of the system and reduce backend load.",
+    "Provides an extra copy of the database for reads. It shares requests with the primary and can keep reads available during a primary outage.",
+    "Stops sending work downstream when storage is offline or after 50 API or storage drops in one second. The breaker resets for the next second.",
+    "Increases API worker capacity up to three times based on demand. The simulator charges a flat scaling fee instead of billing extra replicas.",
+    "Runs short tasks alongside API servers. Each simulated second includes an 8 ms startup delay for the first request.",
+  ][k];
+}
+function explanation(n) {
+  const c = n.custom;
+  return (
+    (c
+      ? "<b>Based on " +
+        names[n.k] +
+        "</b><p>" +
+        escaped(c.description) +
+        "</p>"
+      : "") +
+    purpose(n.k) +
+    (n.k
+      ? '<div class="result">Base capacity<b>' +
+        serviceRate(n).toLocaleString() +
+        ' req/s</b></div><div class="result">Added delay<b>' +
+        (c?.ms || 0) +
+        ' ms</b></div><div class="result">Estimated cost<b>$' +
+        hourly([n]).toFixed(2) +
+        "/h</b></div>"
+      : "")
+  );
+}
+function infoButton(n) {
+  const b = document.createElement("button");
+  b.className = "info";
+  b.textContent = "i";
+  b.title = "About " + label(n);
+  b.setAttribute("aria-label", b.title);
+  b.onclick = () => {
+    const actions = {};
+    if (n.id && n.custom) actions["Edit component"] = () => builder(n);
+    if (presets.includes(n)) {
+      actions["Edit preset"] = () => builder(n);
+      actions["Remove from library"] = () => {
+        presets.splice(presets.indexOf(n), 1);
+        refreshCustom();
+      };
+    }
+    show(display(n), explanation(n), actions);
+  };
+  return b;
+}
+function libraryItem(n, parent) {
+  const row = document.createElement("div"),
+    b = document.createElement("button");
+  row.className = "libraryRow";
+  b.className = "tile";
+  b.draggable = true;
+  b.innerHTML = badge(n.k) + "<span>" + display(n) + "</span>";
+  b.title = "Add " + label(n);
+  b.onclick = () => insert(n.k, undefined, undefined, n.custom);
+  b.ondragstart = (e) =>
+    e.dataTransfer.setData(
+      "text/plain",
+      n.custom ? "preset:" + presets.indexOf(n) : String(n.k),
+    );
+  row.append(b, infoButton(n));
+  parent.append(row);
+}
+function refreshCustom() {
+  $("customList").replaceChildren();
+  presets.forEach((n) => libraryItem(n, $("customList")));
+  try {
+    localStorage.setItem("fl.custom", JSON.stringify(presets));
+  } catch {}
+  paint();
+}
+function builder(existing) {
+  const editingPreset = existing && !existing.id;
+  show(
+    existing ? "Edit " + display(existing) : "Custom component",
+    "<small>" +
+      (existing
+        ? editingPreset
+          ? "Changes apply to future instances only."
+          : "Changes apply to this instance only."
+        : "Save a reusable component on this device and add it to the canvas.") +
+      "</small>",
+  );
+  const form = document.createElement("form");
+  form.id = "builder";
+  form.innerHTML = `<label>Name<input required maxlength="28" name="title" placeholder="Payment API"></label><label>Based on<select name="role">${names
+    .slice(1)
+    .map((s, i) => '<option value="' + (i + 1) + '">' + s + "</option>")
+    .join(
+      "",
+    )}</select></label><small id="roleHelp"></small><label>Description<textarea name="description" maxlength="180" rows="2" placeholder="What does this service do?"></textarea></label><label>Capacity (req/s)<input required name="rps" type="number" min="10" max="100000"></label><label>Added delay (ms)<input required name="ms" type="number" min="0" max="500" value="0"></label><label>Hourly cost ($)<input required name="price" type="number" step="0.01" min="0" max="1000"></label><button class="primary">${existing ? "Save changes" : "Save and add"}</button>`;
+  dialog.querySelector("button").before(form);
+  const f = form.elements;
+  const role = f.namedItem("role"),
+    title = f.namedItem("title");
+  role.value = existing?.k ?? 2;
+  role.disabled = !!existing;
+  role.onchange = () => {
+    const k = +role.value;
+    $("roleHelp").textContent = purpose(k);
+    f.rps.value = capacity[k];
+    f.price.value = hourly([{ k }]).toFixed(2);
+  };
+  role.onchange();
+  if (existing) {
+    const c = existing.custom;
+    title.value = c.name;
+    f.description.value = c.description;
+    f.rps.value = c.rps;
+    f.ms.value = c.ms;
+    f.price.value = (c.cents / 100).toFixed(2);
+  }
+  title.oninput = () => title.setCustomValidity("");
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const k = +role.value,
+      custom = {
+        name: title.value.trim(),
+        description: f.description.value.trim(),
+        ms: +f.ms.value,
+        rps: +f.rps.value,
+        cents: Math.round(100 * f.price.value),
+      };
+    if (
+      !validCustom(custom) ||
+      ((!existing || editingPreset) &&
+        presets.some(
+          (n) =>
+            n !== existing &&
+            n.custom.name.toLowerCase() === custom.name.toLowerCase(),
+        ))
+    ) {
+      title.setCustomValidity("Enter a unique component name.");
+      title.reportValidity();
+      return;
+    }
+    dialog.close();
+    if (existing) {
+      existing.custom = custom;
+      if (editingPreset) refreshCustom();
+      else {
+        log(display(existing) + " updated");
+        render();
+      }
+    } else {
+      presets.push({ k, custom });
+      refreshCustom();
+      if (nodes.length >= 16)
+        show("Saved to library", "Remove a node before adding this component.");
+      else insert(k, undefined, undefined, custom);
+    }
+  };
+  title.focus();
+}

@@ -13,6 +13,26 @@ export const capacity = [
   15000,
   2400,
 ];
+export const serviceRate = (n) => n.custom?.rps ?? capacity[n.k];
+export function validCustom(c) {
+  return (
+    c &&
+    typeof c.name === "string" &&
+    c.name.trim().length > 0 &&
+    c.name.length <= 28 &&
+    typeof c.description === "string" &&
+    c.description.length <= 180 &&
+    Number.isInteger(c.rps) &&
+    c.rps >= 10 &&
+    c.rps <= 100000 &&
+    Number.isInteger(c.ms) &&
+    c.ms >= 0 &&
+    c.ms <= 500 &&
+    Number.isInteger(c.cents) &&
+    c.cents >= 0 &&
+    c.cents <= 100000
+  );
+}
 export function simulate(nodes, traffic, fault, level, t) {
   const live = reachable(nodes),
     groups = tiers(nodes);
@@ -27,7 +47,7 @@ export function simulate(nodes, traffic, fault, level, t) {
   const counts = new Map(nodes.map((n) => [n, 0])),
     next = new Map(),
     drops = Array(capacity.length).fill(0),
-    hist = new Uint32Array(1500);
+    hist = new Uint32Array(8000);
   const routes = new Map();
   groups.forEach((group, i) =>
     group.forEach((n) => {
@@ -45,11 +65,13 @@ export function simulate(nodes, traffic, fault, level, t) {
     }),
   );
   const online = (k) => nodes.some((n) => n.k === k && live.has(n));
-  const workers = nodes.filter((n) => n.k === 2 && live.has(n)).length;
+  const workers = nodes
+    .filter((n) => n.k === 2 && live.has(n))
+    .reduce((s, n) => s + serviceRate(n), 0);
   const multiplier = online(10)
-    ? Math.min(3, Math.max(1, Math.ceil(load / (1800 * (workers || 1)))))
+    ? Math.min(3, Math.max(1, Math.ceil(load / (workers || 1))))
     : 1;
-  const rate = (n) => capacity[n.k] * (n.k === 2 ? multiplier : 1);
+  const rate = (n) => serviceRate(n) * (n.k === 2 ? multiplier : 1);
   const onlineQueue = online(6);
   let shed = 0,
     edgeHits = 0;
@@ -100,6 +122,7 @@ export function simulate(nodes, traffic, fault, level, t) {
       if (start - time > 0.01) queued++;
       time = start + 1000 / rate(n);
       next.set(n, time);
+      time += n.custom?.ms || 0;
       counts.set(n, counts.get(n) + 1);
       const edge = n.k === 7 && j % 2 === 0;
       if (edge) edgeHits++;
@@ -107,7 +130,7 @@ export function simulate(nodes, traffic, fault, level, t) {
         ok++;
         hist[
           Math.min(
-            1499,
+            7999,
             Math.round(
               time -
                 arrival +
@@ -197,7 +220,8 @@ export const tiers = (nodes) =>
 export const linked = (a, b) => !b.block?.includes(a.id);
 export const hourly = (nodes) =>
   nodes.reduce(
-    (sum, n) => sum + [0, 3, 6, 4, 15, 5, 4, 7, 10, 2, 14, 9][n.k],
+    (sum, n) =>
+      sum + (n.custom?.cents ?? [0, 3, 6, 4, 15, 5, 4, 7, 10, 2, 14, 9][n.k]),
     0,
   ) / 100;
 export function reachable(nodes) {
@@ -215,7 +239,7 @@ export function reachable(nodes) {
   return live;
 }
 export function decode(code) {
-  if (code.length > 9000) throw Error();
+  if (code.length > 40000) throw Error();
   const [rate, list] = JSON.parse(atob(code));
   if (
     !Number.isInteger(rate) ||
@@ -226,7 +250,7 @@ export function decode(code) {
     list.length > 16
   )
     throw Error();
-  const nodes = list.map(([id, k, x, y, block, down]) => {
+  const nodes = list.map(([id, k, x, y, block, down, custom]) => {
     if (
       !Number.isSafeInteger(id) ||
       id < 1 ||
@@ -237,11 +261,12 @@ export function decode(code) {
       ![x, y].every(
         (v) => v === null || (Number.isFinite(v) && v >= 0 && v <= 1),
       ) ||
+      (custom != null && (!k || !validCustom(custom))) ||
       !Array.isArray(block) ||
       !block.every(Number.isSafeInteger)
     )
       throw Error();
-    return { id, k, x, y, block, down: !!down };
+    return { id, k, x, y, block, down: !!down, ...(custom ? { custom } : {}) };
   });
   if (
     new Set(nodes.map((n) => n.id)).size !== nodes.length ||

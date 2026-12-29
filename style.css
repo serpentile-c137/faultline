@@ -872,3 +872,85 @@ dialog select {
     font-size: 28px;
   }
 }
+.libraryRow {
+  position: relative;
+  flex: none;
+}
+.libraryRow .tile {
+  padding-right: 36px;
+  gap: 7px;
+  overflow-wrap: anywhere;
+}
+.info {
+  width: 26px !important;
+  height: 26px;
+  border: none;
+  background: transparent;
+  color: #aab6cc;
+  font: italic bold 13px Georgia;
+  padding: 0;
+  position: absolute;
+  right: 6px;
+  top: calc(50% - 13px);
+  border-radius: 50%;
+}
+.info:before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.info:hover,
+.info:focus-visible {
+  color: #ff9565;
+  background: #ff95651a;
+}
+.onNode {
+  right: auto;
+  transform: translate(-3px, -3px);
+}
+.nodeName {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#createCustom {
+  width: 100%;
+  border: 1px dashed #596580;
+  color: #b7cfff;
+  background: #1d2535;
+  font-size: 12px;
+  margin-bottom: 9px;
+}
+#builder label {
+  margin: 10px 0;
+  gap: 12px;
+}
+#builder input,
+#builder select,
+#builder textarea {
+  width: 58%;
+  margin: 0;
+  padding: 9px;
+  border-radius: 7px;
+  font: 13px system-ui;
+  cursor: auto;
+}
+#builder small {
+  line-height: 1.5;
+  display: block;
+}
+#builder .primary {
+  margin-top: 12px;
+}
+#customList {
+  max-height: 165px;
+  overflow: auto;
+}
+@media (max-width: 979px) {
+  #library .libraryRow .tile {
+    padding-right: 38px;
+  }
+}

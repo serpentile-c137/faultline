@@ -6,6 +6,12 @@ Practice responding to an outage without touching real infrastructure. Test an a
 
 ![Faultline sandbox](preview.png)
 
+## Custom components
+
+Choose **＋ Custom component** and select a built-in role. Give it a name and description. Set its service capacity, extra delay per request and hourly cost. For example, a gateway with 500 req/s capacity and 120 ms delay limits the default store to 500 completed requests per second. The delay is applied after service and does not occupy the worker.
+
+Click **ⓘ** in the library or on the canvas to learn how a component routes requests and what it costs. Editing a library preset affects future additions. Editing a canvas instance affects only that node. Presets live in browser storage. Designs and battle links include the settings and descriptions of placed components, so keep sensitive details out of them.
+
 ## Phase 2 demo
 
 1. On the start screen, drag the traffic slider and scale the system. Click the Faultline logo to revisit this demo.

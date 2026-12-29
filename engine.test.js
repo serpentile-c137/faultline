@@ -108,3 +108,24 @@ test("report preserves designs, fault and synchronized traffic", () => {
     contest(btoa(JSON.stringify([encode(a, 2400), encode(b, 100), 0]))),
   );
 });
+test("custom gateway capacity, cost and delay survive share links", () => {
+  const nodes = extended(5);
+  const gateway = nodes.at(-1);
+  gateway.custom = {
+    name: "Payments Ω",
+    description: "Handles orders",
+    rps: 500,
+    ms: 0,
+    cents: 45,
+  };
+  const base = simulate(nodes, 2400, -1, 3, 1);
+  gateway.custom.ms = 120;
+  const restored = decode(encode(nodes, 2400)).nodes;
+  const changed = simulate(restored, 2400, -1, 3, 1);
+  assert.equal(changed.ok, 500);
+  assert.equal(changed.latency, base.latency + 120);
+  assert.equal(hourly(restored), 0.79);
+  assert.deepEqual(restored.at(-1).custom, gateway.custom);
+  gateway.custom.rps = -1;
+  assert.throws(() => decode(encode(nodes, 2400)));
+});

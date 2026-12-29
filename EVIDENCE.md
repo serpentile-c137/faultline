@@ -44,3 +44,7 @@ The same simulation kernel drives the landing demo, live sandbox, side-by-side b
 The six additional components use explicit deterministic assumptions documented in the README. Four new tests bring the Node suite to 14. Local Chrome journeys covered the landing preview, all six component controls, battle link reproduction, a shared drill start, planner conversation, branching a flash-sale replay and all six recoveries.
 
 The chat UI supports browser LanguageModel and optional WebLLM. A production build isolates WebLLM in a lazy chunk of about 6.1 MB before compression. No hosted credential is embedded. The local planner path was exercised. Real model inference was not verified.
+
+## Custom components
+
+Custom instances reuse an existing routing role with configurable service rate, added latency and hourly cost. The 15th Node test verifies the cost, 120 ms delay, 500 req/s capacity, Unicode name round-trip and rejection of negative capacity. Chrome exercised library explanations, the client info button, creation, instance editing, reloading a saved design, deleting the preset independently and reproducing its shared battle.
