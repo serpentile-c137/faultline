@@ -4,11 +4,11 @@
 
 Practice responding to an outage without touching real infrastructure. Test an architecture, watch requests fail, and recover under a 90-second simulated clock. No sign-in or cloud credentials required.
 
-## Faultline in 60 seconds
+## Faultline in 53 seconds
 
-[▶ Watch the captioned demo in full resolution](https://serpentile-c137.github.io/faultline/faultline-60s.mp4) · [Try the flash-sale drill](https://serpentile-c137.github.io/faultline/#drill=0)
+[▶ Watch the screen recording (0:53)](https://serpentile-c137.github.io/faultline/faultline-60s.mp4) · [Try the flash-sale drill](https://serpentile-c137.github.io/faultline/#drill=0)
 
-[![A flash sale triples traffic. Watch the operator scale API servers, relieve database pressure with caches, and replay the incident.](docs/demo.gif)](https://serpentile-c137.github.io/faultline/faultline-60s.mp4)
+[![Watch a traffic spike, inspect Commander’s recovery plan, scale the system and compare two architectures in Battle.](docs/demo.gif)](https://serpentile-c137.github.io/faultline/faultline-60s.mp4)
 
 ## Reviewer guide
 
@@ -81,6 +81,6 @@ The score starts at 1,000 and deducts five points per second, one per 500 failed
 Select **Get a hint** above the canvas in the sandbox or during a drill. The first clue points to a symptom. Next hint reveals a diagnosis and then a suggested action. The clock pauses while reading, with no scoring penalty. Ask again after a repair for guidance based on the new state.
 
 
-## Rebuild the demo
+## Rebuild the two-minute release demo
 
-With the dev server running, Chrome and FFmpeg installed, run `npm run demo`. The script captures the actual interface in 24 five-second scenes and writes a silent, captioned MP4 and transcript under release/. Playback timing is edited for readability.
+The short README preview comes from a separate screen recording. With the dev server running, Chrome and FFmpeg installed, run `npm run demo`. The script captures the actual interface in 24 five-second scenes and writes a silent, captioned MP4 and transcript under release/. Playback timing is edited for readability.
