@@ -4,7 +4,11 @@
 
 Practice responding to an outage without touching real infrastructure. Test an architecture, watch requests fail, and recover under a 90-second simulated clock. No sign-in or cloud credentials required.
 
-![Faultline sandbox](preview.png)
+## Faultline in 60 seconds
+
+[▶ Watch the captioned demo in full resolution](https://serpentile-c137.github.io/faultline/faultline-60s.mp4) · [Try the flash-sale drill](https://serpentile-c137.github.io/faultline/#drill=0)
+
+[![A flash sale triples traffic. Watch the operator scale API servers, relieve database pressure with caches, and replay the incident.](docs/demo.gif)](https://serpentile-c137.github.io/faultline/faultline-60s.mp4)
 
 ## Reviewer guide
 
