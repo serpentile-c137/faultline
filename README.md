@@ -4,11 +4,11 @@
 
 Practice responding to an outage without touching real infrastructure. Test an architecture, watch requests fail, and recover under a 90-second simulated clock. No sign-in or cloud credentials required.
 
-## Faultline in 53 seconds
+## Demo video
 
-[▶ Watch the screen recording (0:53)](https://serpentile-c137.github.io/faultline/faultline-60s.mp4) · [Try the flash-sale drill](https://serpentile-c137.github.io/faultline/#drill=0)
+https://github.com/user-attachments/assets/00fcb135-bb02-4eaa-952f-459fa16e782e
 
-[![Watch a traffic spike, inspect Commander’s recovery plan, scale the system and compare two architectures in Battle.](docs/demo.gif)](https://serpentile-c137.github.io/faultline/faultline-60s.mp4)
+[Watch the demo video (0:53)](https://serpentile-c137.github.io/faultline/faultline-60s.mp4) · [Try the flash-sale drill](https://serpentile-c137.github.io/faultline/#drill=0)
 
 ## Reviewer guide
 
@@ -83,4 +83,4 @@ Select **Get a hint** above the canvas in the sandbox or during a drill. The fir
 
 ## Rebuild the two-minute release demo
 
-The short README preview comes from a separate screen recording. With the dev server running, Chrome and FFmpeg installed, run `npm run demo`. The script captures the actual interface in 24 five-second scenes and writes a silent, captioned MP4 and transcript under release/. Playback timing is edited for readability.
+The 53-second demo video above is separate from the two-minute release demo. With the dev server running, Chrome and FFmpeg installed, run `npm run demo`. The script captures the actual interface in 24 five-second scenes and writes a silent, captioned MP4 and transcript under release/. Playback timing is edited for readability.
