@@ -7,9 +7,36 @@ try {
   p.setDefaultTimeout(5000);
   const url = process.env.LAB_URL || "http://localhost:5173";
   await p.goto(url);
+  await p.screenshot({ path: "/tmp/landing.png" });
+  await p.click("#upgrade");
+  if (!(await p.innerText("#previewStats")).includes("0.0%"))
+    throw Error("landing");
+  await p.click("#enter");
   await p.waitForSelector(".node");
   await p.screenshot({ path: "/tmp/fault.png" });
   const click = (text) => p.getByText(text, { exact: true }).last().click();
+  await p.click("#battle");
+  await click("Run battle");
+  await p.click("#sendReport", { timeout: 8500 });
+  const urlReport = await p.inputValue("#shareURL");
+  await click("Close");
+  await p.goto(urlReport);
+  await p.waitForSelector("#sendReport", { timeout: 8000 });
+  await click("Close");
+  await p.click("#missions");
+  await click("Share a challenge");
+  await click("Cold cache");
+  const link = await p.inputValue("#shareURL");
+  await click("Close");
+  await p.goto(link);
+  await click("Start challenge");
+  await p.click("#exit");
+  await p.click("summary");
+  for (let i = 0; i < 6; i++) await p.locator("#extras button").nth(i).click();
+  if ((await p.locator(".node").count()) !== 12) throw Error("extras");
+  await p.click("summary");
+  await p.click("#reset");
+  console.log("battle links, challenge and components passed");
   await p.click("#templates");
   await p.locator("dialog button").nth(1).click();
   if ((await p.locator(".node").count()) !== 4) throw Error("template");
@@ -17,6 +44,9 @@ try {
   await click("Start tour");
   await p.click("#inject");
   await p.click("#commander");
+  await p.fill("#question input", "How can I recover?");
+  await p.click("#question button");
+  await p.waitForSelector("#transcript >> text=Add API");
   if (!(await p.innerText("dialog")).includes("Add API")) throw Error("plan");
   await click("Close");
   for (const k of [1, 1, 1, 2, 2])
@@ -87,6 +117,13 @@ try {
     await p.click("#playback");
     await p.locator("#seek").press("End");
     await p.waitForSelector("#readout >> text=0.0% errors");
+    if (i === 0) {
+      await p.locator("#seek").press("Home");
+      await p.click("#fork");
+      await p.locator("#library button").nth(1).click();
+      await p.click("#compare");
+      await p.waitForSelector("dialog >> text=Original failures");
+    }
     await click("Close");
     await p.click("#lab");
   }

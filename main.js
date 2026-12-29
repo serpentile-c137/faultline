@@ -1,3 +1,6 @@
+import { encode, contest, sample, summarize, winner } from "./battle.js";
+import { chat } from "./assistant.js";
+let branch = null;
 import {
   createIcons,
   Activity,
@@ -74,6 +77,12 @@ const names = [
   "Cache",
   "Database",
   "Gateway",
+  "Message queue",
+  "CDN",
+  "Read replica",
+  "Circuit breaker",
+  "Autoscaler",
+  "Function",
 ];
 const colors = [
   "#64b4ff",
@@ -82,8 +91,27 @@ const colors = [
   "#ffaf54",
   "#63a3ff",
   "#e18eff",
+  "#e2abff",
+  "#54c9ff",
+  "#79aaff",
+  "#ff8361",
+  "#62dab4",
+  "#f7c55a",
 ];
-const symbols = ["users", "split", "server", "layers", "database", "waypoints"];
+const symbols = [
+  "users",
+  "split",
+  "server",
+  "layers",
+  "database",
+  "waypoints",
+  "layers",
+  "waypoints",
+  "database",
+  "shield-check",
+  "trending-up",
+  "zap",
+];
 const icon = (s) => `<i data-lucide="${s}"></i>`;
 const badge = (k) =>
   `<span class="icon" style="--c:${colors[k]}">${icon(symbols[k])}</span>`;
@@ -144,6 +172,8 @@ let nodes,
   stats;
 const add = (k, x, y) => nodes.push({ k, x, y, id: ++seq, down: false });
 function reset(m = -1, design = designs["Web store"], rate = 2400) {
+  branch = null;
+  $("compare").hidden = true;
   frames = [];
   document.querySelectorAll(".hint").forEach((e) => e.classList.remove("hint"));
   tour = 0;
@@ -372,6 +402,12 @@ function inspect(n) {
       "Each cache serves up to 6,000 requests/s. One cache handles two of every three reads. A live database route is required.",
       "Handles 1,200 requests/s before caching.",
       "Optional upstream tier. Handles 4,000 requests/s per gateway.",
+      "Buffers work before compute. Raises allowed worker queue wait from 12 to 65 ms. Capacity 12,000/s.",
+      "Serves every second request at the edge. Capacity 24,000/s.",
+      "Shares database reads and keeps serving if the primary fails. Capacity 1,200/s.",
+      "Rejects requests when all databases are down or after 50 API or database drops in one second.",
+      "Scales each API worker up to 3× to meet incoming demand. The hourly estimate includes a flat scaling fee.",
+      "Shares API traffic. Capacity 2,400/s with 8 ms startup per cohort.",
     ][n.k],
     actions,
   );
@@ -412,7 +448,9 @@ function update(tick) {
     const el = $("n" + n.id);
     el.style.setProperty(
       "--fill",
-      Math.round((100 * used) / capacity[n.k]) + "%",
+      Math.round(
+        (100 * used) / (capacity[n.k] * (n.k === 2 ? stats.multiplier : 1)),
+      ) + "%",
     );
     el.style.setProperty("--accent", colors[n.k]);
     el.classList.toggle("limited", !!stats.drops[n.k]);
@@ -441,6 +479,10 @@ function update(tick) {
   if (mission >= 0 && (tick || !frames.length)) {
     frames.push({
       t,
+      active,
+      level,
+      choice,
+      rate: +$("traffic").value,
       load: stats.load,
       ok: stats.ok,
       error: stats.error,
@@ -524,21 +566,22 @@ function insert(k, x, y) {
   log(names[k] + " added");
   render();
 }
-for (const k of [1, 2, 3, 4, 5]) {
+for (const k of names.keys()) {
+  if (!k) continue;
   const b = document.createElement("button");
   b.className = "tile";
   b.draggable = true;
   b.innerHTML = badge(k) + names[k] + icon("grip-vertical");
   b.onclick = () => insert(k);
   b.ondragstart = (e) => e.dataTransfer.setData("text/plain", k);
-  $("library").append(b);
+  $(k < 6 ? "library" : "extras").append(b);
 }
 $("canvas").ondragover = (e) => e.preventDefault();
 $("canvas").ondrop = (e) => {
   e.preventDefault();
   const k = +e.dataTransfer.getData("text/plain"),
     r = $("world").getBoundingClientRect();
-  if ([1, 2, 3, 4, 5].includes(k))
+  if (Number.isInteger(k) && k > 0 && k < names.length)
     insert(
       k,
       Math.min(0.9, Math.max(0.1, (e.clientX - r.left) / r.width)),
@@ -573,19 +616,23 @@ $("traffic").oninput = () => update(false);
 $("logs").onclick = () => show("Event log", events.join("<br>"));
 $("reset").onclick = () => reset(mission);
 $("lab").onclick = () => {
-  if (mission >= 0 || $("missions").classList.contains("selected")) reset();
+  if (branch || mission >= 0 || $("missions").classList.contains("selected"))
+    reset();
 };
 $("missions").onclick = () =>
   show(
     "Choose an incident",
     "Each challenge starts with a fresh topology and a 90-second clock.",
-    Object.fromEntries(scenarios.map(([s], i) => [s, () => reset(i)])),
+    {
+      ...Object.fromEntries(scenarios.map(([s], i) => [s, () => reset(i)])),
+      "Share a challenge": challenge,
+    },
   );
 window.onresize = render;
 reset();
 if (location.hash.startsWith("#lab=")) restore(location.hash.slice(5));
 setInterval(() => {
-  if (!paused) {
+  if (!paused && $("welcome").hidden) {
     t++;
     update(true);
   }
@@ -914,36 +961,61 @@ $("commander").onclick = () => {
       hourly(p.state).toFixed(2) +
       '/h<br><small>Search uses the current traffic sample. No changes applied.</small></section><div id="brief"></div>',
   );
-  const target = $("brief");
-  if (window.LanguageModel) {
-    const b = document.createElement("button");
-    b.className = "tile";
-    b.textContent = "Explain with local AI";
-    target.before(b);
-    b.onclick = async () => {
-      let model;
-      try {
-        b.disabled = true;
-        if ((await LanguageModel.availability()) !== "available") throw Error();
-        model = await LanguageModel.create();
-        target.textContent = await model.prompt(
-          "Explain this simulated outage and the proposed plan in 60 words. " +
-            summary +
-            " Plan: " +
-            steps.join(", "),
-        );
-      } catch {
-        target.textContent =
-          "Language model unavailable. The local search planner remains active.";
-      } finally {
-        model?.destroy();
-      }
+  chat($("brief"), () => {
+    const now = plan(nodes, +$("traffic").value, active, level, t);
+    const actions = now.actions.map((a) =>
+      a.id ? "Restore #" + a.id + " and routes" : "Add " + names[a.k],
+    );
+    if (active === 3) actions.push("Stop network delay");
+    const failed = nodes
+      .filter((n) => n.down)
+      .map((n) => names[n.k] + " #" + n.id);
+    return {
+      facts:
+        "At " +
+        t +
+        "s, " +
+        stats.load +
+        " requests, " +
+        stats.error.toFixed(2) +
+        "% errors, p95 " +
+        stats.latency +
+        " ms. " +
+        (stats.error ? "Most drops at " + names[stats.limit] + ". " : "") +
+        (active >= 0 ? faults[active][0] + ". " : "") +
+        "Offline: " +
+        (failed.join(", ") || "none") +
+        ".",
+      repair:
+        actions.join(". ") ||
+        (stats.error
+          ? "Check routes and free node slots."
+          : "No recovery action needed."),
+      cost:
+        "Current $" +
+        hourly(nodes).toFixed(2) +
+        "/h. Projected $" +
+        hourly(now.state).toFixed(2) +
+        "/h.",
+      lesson:
+        "Your last actions: " +
+        events.slice(0, 4).join(", ") +
+        ". " +
+        lost +
+        " failures in " +
+        elapsed +
+        "s. " +
+        (stats.error
+          ? "Address " +
+            names[stats.limit] +
+            " drops first, then measure again."
+          : "Check whether you can sustain recovery at a lower cost."),
     };
-  }
+  });
 };
 $("replay").onclick = replay;
 function replay() {
-  const list = (mission >= 0 ? frames : archive).slice();
+  const list = structuredClone(mission >= 0 ? frames : archive);
   if (!list.length)
     return show("Incident replay", "Start an incident to record its timeline.");
   show(
@@ -952,6 +1024,39 @@ function replay() {
       (list.length - 1) +
       '" value="0"><div id="readout"></div><button id="playback">Play</button>',
   );
+  const fork = document.createElement("button");
+  fork.className = "tile";
+  fork.id = "fork";
+  fork.textContent = "Branch from this second";
+  $("playback").after(fork);
+  fork.onclick = () => {
+    stop();
+    dialog.close();
+    const i = +seek.value,
+      f = list[i];
+    reset();
+    archive = list;
+    branch = { list, i };
+    nodes = structuredClone(f.nodes);
+    seq = Math.max(...nodes.map((n) => n.id));
+    t = f.t;
+    active = f.active;
+    level = f.level;
+    choice = f.choice;
+    $("traffic").value = f.rate;
+    $("traffic").disabled = true;
+    paused = true;
+    history = Array.from(
+      { length: 59 },
+      (_, j) => list[Math.max(0, i - 59 + j)],
+    );
+    events = [];
+    log("Branched from incident");
+    $("title").textContent = "Branch +" + t + "s";
+    $("compare").hidden = false;
+    panel();
+    render();
+  };
   const seek = $("seek"),
     play = $("playback");
   $("strip").innerHTML = list
@@ -1014,3 +1119,233 @@ function replay() {
   );
   draw();
 }
+
+function fleet(list) {
+  return list.map((k, i) => ({ id: i + 1, k }));
+}
+function shareLink(hash) {
+  const link = location.href.split("#")[0] + "#" + hash;
+  show(
+    "Share link",
+    '<textarea id="shareURL" readonly></textarea><button id="copyURL">Copy link</button>',
+  );
+  $("shareURL").value = link;
+  $("copyURL").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      $("copyURL").textContent = "Copied";
+    } catch {
+      $("shareURL").select();
+    }
+  };
+}
+function challenge() {
+  show(
+    "Share a challenge",
+    "Send a timed drill with the same starting conditions.",
+    Object.fromEntries(
+      scenarios.map(([name], i) => [name, () => shareLink("drill=" + i)]),
+    ),
+  );
+}
+function duel() {
+  const choices = { "Current design": structuredClone(nodes) };
+  for (const [name, ids] of Object.entries(designs)) choices[name] = fleet(ids);
+  for (let i = 1; i <= 3; i++)
+    try {
+      choices["Saved " + i] = decode(
+        localStorage.getItem("faultline." + i),
+      ).nodes;
+    } catch {}
+  const options = Object.keys(choices)
+    .map((name) => "<option>" + name + "</option>")
+    .join("");
+  show(
+    "Architecture battle",
+    '<label>A<select id="left">' +
+      options +
+      '</select></label><label>B<select id="rightFleet">' +
+      options +
+      '</select></label><label>Fault<select id="failure">' +
+      faults.map(([f]) => "<option>" + f + "</option>").join("") +
+      "</select></label>Both designs receive the same " +
+      $("traffic").value +
+      " req/s baseline. The fault runs from seconds 3 through 9.",
+    {
+      "Run battle": () => {
+        const a = choices[$("left").value],
+          b = choices[$("rightFleet").value],
+          fault = $("failure").selectedIndex,
+          rate = +$("traffic").value;
+        runBattle(a, b, fault, rate);
+      },
+    },
+  );
+  $("rightFleet").value = "Read cluster";
+}
+function runBattle(a, b, fault, rate) {
+  const sides = [a, b],
+    rows = [[], []];
+  show(
+    "Architecture battle",
+    "<small>" +
+      faults[fault][0] +
+      " · " +
+      rate +
+      ' req/s baseline</small><div id="clock"></div><div id="versus"></div><h2 id="verdict"></h2><div id="report"></div>',
+  );
+  const clock = $("clock");
+  function step() {
+    if (!clock.isConnected || !dialog.open) return;
+    const i = rows[0].length;
+    sides.forEach((side, j) => rows[j].push(sample(side, rate, fault, i)));
+    const scores = rows.map((r, j) => summarize(sides[j], r));
+    clock.textContent =
+      (i < 3 ? "Warm-up" : i < 10 ? "Fault active" : "Recovery") +
+      " · " +
+      (i + 1) +
+      " / 12";
+    $("versus").innerHTML = scores
+      .map(
+        (s, j) =>
+          "<div><b>" +
+          ["A", "B"][j] +
+          " · " +
+          sides[j].length +
+          " nodes</b><p>" +
+          names
+            .map((name, k) => {
+              const count = sides[j].filter((n) => n.k === k).length;
+              return count ? count + " " + name : "";
+            })
+            .filter(Boolean)
+            .join(" · ") +
+          '</p><div class="bars">' +
+          rows[j]
+            .map(
+              (r) =>
+                '<span style="height:' +
+                Math.max(3, 100 - r.error) +
+                "%;background:" +
+                (r.error > 1 ? "#ff7946" : "#49dbaa") +
+                '"></span>',
+            )
+            .join("") +
+          "</div><h2>" +
+          s.error.toFixed(2) +
+          "% errors</h2><p>" +
+          s.ok.toLocaleString() +
+          " served<br>" +
+          s.latency.toFixed(1) +
+          " ms mean p95<br>$" +
+          s.cost.toFixed(2) +
+          "/h<br>" +
+          Math.round(s.efficiency).toLocaleString() +
+          " rps per $/h</p></div>",
+      )
+      .join("");
+    if (i < 11) return setTimeout(step, 300);
+    $("verdict").textContent = winner(...scores);
+    $("report").innerHTML =
+      '<p>Most requests served wins. Lower mean p95 breaks ties, followed by hourly cost.</p><button id="sendReport">Share reproducible report</button>';
+    $("sendReport").onclick = () => {
+      dialog.close();
+      shareLink(
+        "battle=" +
+          btoa(JSON.stringify([encode(a, rate), encode(b, rate), fault])),
+      );
+    };
+  }
+  step();
+}
+$("battle").onclick = duel;
+$("compare").onclick = () => {
+  const { list, i } = branch,
+    original = list.slice(i);
+  const replayed = original.map((f) =>
+    simulate(nodes, f.rate, f.active, f.level, f.t),
+  );
+  const loss = (rows) => rows.reduce((s, r) => s + r.load - r.ok, 0);
+  const delta = loss(original) - loss(replayed);
+  show(
+    "Alternate outcome",
+    `Seconds ${list[i].t}–${list.at(-1).t}. Your edited design stays fixed under the original traffic and fault schedule. The original includes recorded repairs.<div class="result">Original failures <b>${loss(original)}</b></div><div class="result">Branch failures <b>${loss(replayed)}</b></div><p>${Math.abs(delta)} ${delta >= 0 ? "fewer" : "more"} failed requests. Original ending cost $${list.at(-1).cost.toFixed(2)}/h · Branch $${hourly(nodes).toFixed(2)}/h.</p>`,
+    { "Reopen recording": replay },
+  );
+};
+let scaled = false;
+function preview() {
+  const rate = +$("previewRate").value;
+  const s = simulate(
+    fleet(scaled ? [0, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4] : designs["Web store"]),
+    rate,
+    -1,
+    3,
+    0,
+  );
+  $("demand").textContent = rate.toLocaleString() + " req/s";
+  $("demoNodes").textContent = scaled
+    ? "5 APIs → 3 caches → 1 database"
+    : "2 APIs → 1 cache → 1 database";
+  $("previewStats").innerHTML =
+    '<h2 style="color:' +
+    (s.error ? "#ff9565" : "#49dbaa") +
+    '">' +
+    s.error.toFixed(1) +
+    "% errors</h2><p>" +
+    s.ok +
+    " completed · " +
+    s.latency +
+    " ms p95</p>";
+  $("upgrade").textContent = scaled ? "Restore baseline" : "Scale the system";
+}
+$("previewRate").oninput = preview;
+$("upgrade").onclick = () => {
+  scaled = !scaled;
+  preview();
+};
+$("home").onclick = () => {
+  $("welcome").hidden = false;
+  preview();
+};
+$("home").onkeydown = (e) => {
+  if (e.key === "Enter") $("home").click();
+};
+$("enter").onclick = () => {
+  $("welcome").hidden = true;
+  try {
+    sessionStorage.setItem("started", "1");
+  } catch {}
+};
+$("drill").onclick = () => {
+  $("enter").click();
+  reset(0);
+};
+function route() {
+  const hash = location.hash;
+  if (hash) $("welcome").hidden = true;
+  if (/^#drill=[0-5]$/.test(hash)) {
+    const i = Number(hash.at(-1));
+    show(scenarios[i][0], scenarios[i][1] + " You have 90 simulated seconds.", {
+      "Start challenge": () => reset(i),
+    });
+  } else if (hash.startsWith("#battle=")) {
+    try {
+      runBattle(...contest(hash.slice(8)));
+    } catch {
+      show("Invalid battle", "Check your report link.");
+    }
+  } else if (!hash) {
+    try {
+      if (!sessionStorage.getItem("started")) $("home").click();
+    } catch {
+      $("home").click();
+    }
+  }
+}
+route();
+window.onhashchange = () => {
+  dialog.close();
+  if (location.hash.startsWith("#lab=")) restore(location.hash.slice(5));
+  route();
+};

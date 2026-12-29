@@ -6,13 +6,32 @@ Practice responding to an outage without touching real infrastructure. Test an a
 
 ![Faultline sandbox](preview.png)
 
+## Phase 2 demo
+
+1. On the start screen, drag the traffic slider and scale the system. Click the Faultline logo to revisit this demo.
+2. Open **Battle**. Pick the current topology, templates or saved slots. Each side gets identical demand for 12 simulated seconds. The fault runs during seconds 3–9 inclusive. Completed requests determine the winner, with mean p95 and hourly cost as tie breakers. Share the report URL to reproduce it. Both architectures are readable in the link.
+3. From **Incidents → Share a challenge**, copy a drill link. The recipient starts the clock explicitly. Try [Flash sale](https://serpentile-c137.github.io/faultline/#drill=0).
+4. Select **Replay → Branch from this second**. This leaves the active drill and opens a paused copy. Make repairs and choose Compare. It holds your edited topology fixed from that second through the recording, against the original traffic schedule. The recording stays available in memory.
+5. Ask **Commander** about cost, recovery or feedback. The default planner uses deterministic intent matching. For free-form chat, enable the browser's installed LanguageModel or choose an optional WebGPU download of Qwen2.5-0.5B-Instruct through WebLLM. Model files come from external hosts and can consume hundreds of MB. Generation runs locally. Replies may be wrong and never execute commands. Chat history lasts for the open dialog.
+
+### Advanced components
+
+| Component | Educational model |
+|---|---|
+| Message queue | Up to 12,000/s, extends compute wait to 65 ms within each cohort |
+| CDN | 24,000/s, serves alternating requests at the edge |
+| Read replica | 1,200/s, shares database reads and provides failover |
+| Circuit breaker | 15,000/s, opens for the rest of a cohort after 50 API or storage drops or when all storage is offline |
+| Autoscaler | 15,000/s control tier, applies up to 3× API service capacity at a flat fee |
+| Function | 2,400/s alongside API workers with an 8 ms startup per cohort |
+
 ## Phase 1
 
 Start **Quick tour** for a three-step exercise. Templates include a web store, lean API, read cluster and edge gateway. The six drills cover a flash sale, failed deployment, cold cache, database outage, lost route and overloaded gateway.
 
 **Commander** uses a local beam search over repairs and replica additions. It retains two candidates per round for up to seven rounds, prioritizing error reduction and then operating cost. It estimates the effect on the same request sample. It cannot guarantee the cheapest solution or future stability. Optional language-model explanations require an already installed browser model.
 
-**Replay** shows recorded topology, errors, throughput, p95, cost and events. Drag the scrubber, click an error bar or play the timeline. Snapshots show the start of each second, with actions during that second listed below. Replay is read-only and keeps the current or last incident in memory. Records store personal best scores, quickest recoveries and four achievements in browser storage.
+**Replay** shows recorded topology, errors, throughput, p95, cost and events. Drag the scrubber, click an error bar or play the timeline. Snapshots show the start of each second, with actions during that second listed below. Replay preserves the original when branching and keeps the current or last incident in memory. Records store personal best scores, quickest recoveries and four achievements in browser storage.
 
 ## A 90-second walkthrough
 

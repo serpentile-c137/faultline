@@ -714,3 +714,161 @@ dialog::backdrop {
     display: none;
   }
 }
+[hidden] {
+  display: none !important;
+}
+#home,
+summary {
+  cursor: pointer;
+}
+summary {
+  font-size: 12px;
+  color: #99baff;
+  padding: 7px 0;
+}
+#battle,
+#compare {
+  color: #97e7d1;
+}
+#welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  background:
+    radial-gradient(circle, #53678340 1px, transparent 1px) 0 0/24px 24px,
+    radial-gradient(ellipse at 80% 40%, #203845, #0d1119 68%);
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 6vw;
+}
+.hero {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  align-items: center;
+  gap: 6vw;
+  max-width: 1150px;
+  width: 100%;
+}
+.pitch small {
+  color: #ff996e;
+  letter-spacing: 3px;
+  font-weight: 700;
+}
+.pitch h1 {
+  font-size: clamp(38px, 5.5vw, 84px);
+  letter-spacing: -0.06em;
+  line-height: 1.04;
+  margin: 25px 0;
+}
+.pitch em {
+  color: #ff8755;
+  font-style: normal;
+}
+.pitch p {
+  font-size: 18px;
+  max-width: 450px;
+}
+.pitch .row {
+  margin-top: 30px;
+}
+.pitch button {
+  margin: 0;
+  width: auto;
+  padding: 14px 20px;
+}
+.demo {
+  padding: clamp(20px, 3vw, 46px);
+  background: linear-gradient(125deg, #1a2533ee, #111722);
+  border: 1px solid #425265;
+  border-radius: 22px;
+  box-shadow: 0 20px 80px #0006;
+}
+.demo input {
+  margin: 28px 0;
+}
+#demoNodes {
+  padding: 20px 0;
+  color: #a2c7ff;
+  border-block: 1px solid #344053;
+  font: 14px monospace;
+}
+#previewStats h2 {
+  font-size: 40px;
+  margin-top: 18px;
+  letter-spacing: -2px;
+}
+#versus {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 15px 0;
+}
+#versus > div {
+  padding: 14px;
+  border: 1px solid #364454;
+  border-radius: 12px;
+  background: #141a24;
+}
+#versus p {
+  font-size: 12px;
+}
+.bars {
+  height: 55px;
+  display: flex;
+  gap: 2px;
+  align-items: end;
+  margin: 15px 0;
+}
+.bars span {
+  flex: 1;
+  max-width: 8%;
+}
+#verdict {
+  color: var(--green);
+  font-size: 22px;
+}
+dialog select {
+  padding: 10px;
+  border: 1px solid #394353;
+  background: #111723;
+  border-radius: 8px;
+  width: 75%;
+  margin-bottom: 10px;
+}
+#transcript {
+  max-height: 175px;
+  overflow: auto;
+}
+#question {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#question input {
+  cursor: text;
+}
+@media (max-width: 1150px) {
+  header {
+    height: auto;
+    min-height: 68px;
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 790px) {
+  .hero {
+    grid-template-columns: 1fr;
+  }
+  .pitch p {
+    font-size: 15px;
+  }
+  .pitch button {
+    padding: 12px;
+  }
+  .demo input {
+    margin: 14px 0;
+  }
+  #previewStats h2 {
+    font-size: 28px;
+  }
+}

@@ -36,3 +36,11 @@ The original pooled throughput model could not describe partially successful cac
 The local recovery planner compares possible repairs against the same requests before suggesting changes. An automated test verifies a recovered flash-sale projection and confirms the input fleet remains unchanged. No cloud credentials are required.
 
 The Phase 1 local check passed ten Node tests and six Chrome incident recoveries. Additional browser checks cover guided onboarding, templates, planner output, route removal, saved designs, timeline playback and seeking, persistent achievements and a 390-pixel viewport width check. The optional browser language model was not tested.
+
+## Phase 2 iteration
+
+The same simulation kernel drives the landing demo, live sandbox, side-by-side battles and alternate outcomes. A battle report encodes both designs and the fault. Reopening it recomputes the comparison. The test suite checks equal request counts across both sides, draw behavior, and rejection of mismatched traffic rates.
+
+The six additional components use explicit deterministic assumptions documented in the README. Four new tests bring the Node suite to 14. Local Chrome journeys covered the landing preview, all six component controls, battle link reproduction, a shared drill start, planner conversation, branching a flash-sale replay and all six recoveries.
+
+The chat UI supports browser LanguageModel and optional WebLLM. A production build isolates WebLLM in a lazy chunk of about 6.1 MB before compression. No hosted credential is embedded. The local planner path was exercised. Real model inference was not verified.

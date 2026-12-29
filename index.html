@@ -5,13 +5,47 @@
     content="width=device-width,initial-scale=1"
   /><title>Faultline — Systems Lab</title
   ><link rel="stylesheet" href="/style.css" />
+  <div id="welcome" hidden>
+    <div class="hero">
+      <div class="pitch">
+        <small>FAULTLINE &nbsp; / &nbsp; SYSTEMS LAB</small>
+        <h1>Break the system.<br /><em>Bring it back.</em></h1>
+        <p>
+          Design a backend, trigger an outage and race the clock to recover.
+          Every request runs in your browser.
+        </p>
+        <div class="row">
+          <button class="primary" id="enter">Open sandbox →</button
+          ><button id="drill">Try a flash sale</button>
+        </div>
+      </div>
+      <div class="demo">
+        <label>LIVE TRAFFIC <b id="demand"></b></label
+        ><input
+          aria-label="Demo traffic"
+          id="previewRate"
+          type="range"
+          min="500"
+          max="8000"
+          step="100"
+          value="5200"
+        />
+        <div id="demoNodes">Clients → API → Storage</div>
+        <div id="previewStats"></div>
+        <button id="upgrade">Scale the system</button>
+      </div>
+    </div>
+  </div>
   <header>
-    <strong><i data-lucide="activity"></i>Faultline</strong>
+    <strong id="home" role="button" tabindex="0"
+      ><i data-lucide="activity"></i>Faultline</strong
+    >
     <nav>
       <button id="lab" class="selected">
         <i data-lucide="workflow"></i>Sandbox</button
       ><button id="missions"><i data-lucide="siren"></i>Incidents</button>
-      <button id="templates">Templates</button
+      <button id="battle">Battle</button
+      ><button id="templates">Templates</button
       ><button id="records">Records</button
       ><button id="projects">Save &amp; share</button>
     </nav>
@@ -27,6 +61,10 @@
       <h3>Components</h3>
       <small>Drag onto canvas or click to add</small>
       <div id="library"></div>
+      <details>
+        <summary>Advanced components</summary>
+        <div id="extras"></div>
+      </details>
       <section>
         <h3>Traffic</h3>
         <label>Request rate <b id="rate"></b></label
@@ -46,7 +84,8 @@
         <span id="total"></span
         ><button id="budget" title="Estimated cost"></button>
         <div class="grow"></div>
-        <button id="layout" title="Auto layout">
+        <button id="compare" hidden>Compare</button
+        ><button id="layout" title="Auto layout">
           <i data-lucide="network"></i>Auto layout
         </button>
       </div>
